@@ -1,6 +1,7 @@
-// The character rig: a front-facing (three-quarter) cartoon office cleaner in
-// a slick flat style: thin outlines tinted to match each colour, soft cel
-// shading on one side, rounded shapes and a soft contact shadow.
+// The character rig: front-facing (three-quarter) office cleaner in a clean
+// educational illustration style (inspired by professional safety / public-health
+// animations). Soft outlines, restrained shading, balanced proportions,
+// rounded shapes and a soft contact shadow.
 //
 // Arms are posed by hand targets (two-bone IK, elbows always bend outward),
 // so a scene says "right hand on the mop handle here" rather than angles.
@@ -22,10 +23,11 @@ export function shade(hex, amt) {
   const b = f(n & 255);
   return "#" + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
 }
-const line = (fill) => shade(fill, -45); // outline colour for a fill
+// Softer outlines for a cleaner educational illustration look (less harsh cartoon edge)
+const line = (fill) => shade(fill, -32);
 
-/** Fill a path with a thin outline in a darker tone of the same colour. */
-export function paint(ctx, fill, path, lw = 4) {
+/** Fill a path with a clean outline in a darker tone of the same colour. */
+export function paint(ctx, fill, path, lw = 3.2) {
   ctx.beginPath();
   path();
   ctx.fillStyle = fill;
@@ -34,17 +36,18 @@ export function paint(ctx, fill, path, lw = 4) {
     ctx.lineWidth = lw;
     ctx.strokeStyle = line(fill);
     ctx.lineJoin = "round";
+    ctx.lineCap = "round";
     ctx.stroke();
   }
 }
 
-/** Cel shading: darken the part of the last shape that lies right of x0 (the side away from the light). */
-export function celShade(ctx, path, x0, amount = 0.13) {
+/** Soft shading (reduced intensity for cleaner educational style). */
+export function celShade(ctx, path, x0, amount = 0.07) {
   ctx.save();
   ctx.beginPath();
   path();
   ctx.clip();
-  ctx.fillStyle = `rgba(20,30,60,${amount})`;
+  ctx.fillStyle = `rgba(20,30,50,${amount})`;
   ctx.fillRect(x0, -2000, 2000, 4000);
   ctx.restore();
 }
@@ -676,63 +679,107 @@ function pain(ctx, x, y, r, t, amt = 1) {
   ctx.fill();
 }
 
-/** A finger or thumb: a rounded capsule from (x, y) at angle ang, length len. */
+/** A finger or thumb: tapered shape for a cleaner silhouette. */
 function digit(ctx, colour, x, y, ang, len, w) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);
-  paint(ctx, colour, () => ctx.roundRect(-w / 2, -w / 2, len + w, w, w / 2), 2.5);
+  paint(ctx, colour, () => {
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.5, 0);
+    ctx.lineTo(-w * 0.32, len * 0.85);
+    ctx.quadraticCurveTo(0, len + w * 0.25, w * 0.32, len * 0.85);
+    ctx.lineTo(w * 0.5, 0);
+    ctx.closePath();
+  }, 2.1);
   ctx.restore();
 }
 
 /**
- * A hand at the end of the forearm, with a palm, four fingers and a thumb.
- * st.curl 0..1: open to curled round what is held (drawn after the prop, so the
- * fingers wrap over it). st.relax 0..1: hanging loose, as a hand does at rest:
- * the wrist lets it drop, it turns side-on to the leg and the fingers fold
- * loosely together. st.vel: how fast the hand moves; the fingers trail a quick
- * move a little, as a loose wrist does. thumbUp: a fist with the thumb up.
+ * Hand rewrite — cleaner proportions for educational safety style.
+ * st.curl 0..1 → open to gripped
+ * st.relax 0..1 → hanging at rest
+ * st.vel → soft fingertip lag
+ * thumbUp → raised thumb fist
  */
 function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, vel: [0, 0] }) {
   const [hx, hy] = arm.H;
   const fore = Math.atan2(arm.H[1] - arm.E[1], arm.H[0] - arm.E[0]);
   const { curl, relax } = st;
-  // a loose wrist lets the hand hang toward the floor
-  let ang = fore + angDiff(fore, Math.PI / 2) * 0.55 * relax;
-  // drag: the fingertips lag behind the way the hand is moving
+
+  // Wrist follows forearm; drops toward floor when relaxed
+  let ang = fore + angDiff(fore, Math.PI / 2) * 0.65 * relax;
+
+  // Soft velocity lag on the wrist
   const v = st.vel || [0, 0];
   const vp = -v[0] * Math.sin(ang) + v[1] * Math.cos(ang);
-  ang += clamp(-vp / 1400, -0.45, 0.45) * (1 - curl * 0.6);
-  if (thumbUp) ang = -Math.PI / 2 + side * 0.2;
-  const knuckle = shade(colour, -7);
+  ang += clamp(-vp / 1500, -0.38, 0.38) * (1 - curl * 0.5);
+
+  if (thumbUp) ang = -Math.PI / 2 + side * 0.15;
+
+  const knuckle = shade(colour, -9);
   ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(ang);
-  if (thumbUp || curl > 0.6) {
-    // palm, then the four curled fingers across the front, then the thumb
-    paint(ctx, colour, () => ctx.roundRect(-13, -16, 30, 32, 12), 2.5);
-    for (let i = 0; i < 4; i++) paint(ctx, knuckle, () => ctx.roundRect(8, -15 + i * 7.6, 15 - Math.abs(i - 1.5) * 1.6, 7.6, 3.8), 2);
-    if (!thumbUp) digit(ctx, colour, -2, -side * 15, side * 0.55, 14, 9);
-  } else {
-    // open, closing as it starts to grip, or loose at the side
-    const c = curl / 0.6; // 0..1 of the way to a grip
-    const lens = [15, 19, 18, 14];
-    const gap = 7 - 3.2 * relax; // loose fingers fall together
-    const turn = -side * (0.28 * relax + 0.5 * c); // and fold in toward the palm
+
+  if (thumbUp || curl > 0.5) {
+    // —— Gripping / fist ——
+    paint(ctx, colour, () => {
+      ctx.beginPath();
+      ctx.ellipse(1, 1, 15, 17, 0, 0, TAU);
+    }, 2.3);
+
+    // Single rounded finger mass (reads better than 4 separate curls at small size)
+    paint(ctx, knuckle, () => {
+      ctx.beginPath();
+      ctx.roundRect(5, -13, 17, 26, 8);
+    }, 2);
+
+    // Subtle knuckle hints
     for (let i = 0; i < 4; i++) {
-      const len = lens[i] * (1 - 0.25 * relax - 0.45 * c);
-      digit(ctx, colour, 8, (-1.5 + i) * gap, (i - 1.5) * 0.07 * (1 - relax) + turn * (0.6 + i * 0.15), len, 7.5);
+      paint(ctx, shade(colour, -16), () => {
+        ctx.beginPath();
+        ctx.ellipse(13, -10 + i * 6.8, 4.8, 2.8, 0, 0, TAU);
+      }, 0);
     }
-    // seen side-on when loose, the palm is narrower
-    const pw = 30 - 8 * relax;
-    paint(ctx, colour, () => ctx.roundRect(-12, -pw / 2, 26, pw, 11), 2.5);
-    // the thumb: out to the side when open, resting along the fingers when loose
-    digit(ctx, colour, 0, -side * (11 - 4 * relax), -side * (0.85 - 0.6 * relax - 0.3 * c), 13 - 2 * relax, 9);
+
+    // Thumb on the side of the fist
+    if (!thumbUp) {
+      digit(ctx, colour, -5, -side * 12, side * 0.75, 14, 8);
+    }
+  } else {
+    // —— Open / relaxed hand ——
+    const c = Math.max(0, Math.min(1, curl / 0.5));
+    const r = relax;
+
+    // Palm (narrower when relaxed / side-on)
+    const pw = 26 - 8 * r;
+    paint(ctx, colour, () => {
+      ctx.beginPath();
+      ctx.ellipse(1, 0, pw * 0.46, 11 - 2 * r, 0, 0, TAU);
+    }, 2.3);
+
+    // Fingers
+    const lens = [16, 19, 18, 14.5];
+    const gap = 6.5 - 2.5 * r;
+    const foldIn = -side * (0.2 * r + 0.45 * c);
+
+    for (let i = 0; i < 4; i++) {
+      const len = lens[i] * (1 - 0.2 * r - 0.4 * c);
+      const spread = (i - 1.5) * 0.085 * (1 - r * 0.65);
+      digit(ctx, colour, 8.5, (-1.5 + i) * gap, spread + foldIn * (0.5 + i * 0.13), len, 6.8);
+    }
+
+    // Thumb
+    const tAng = -side * (0.9 - 0.5 * r - 0.35 * c);
+    digit(ctx, colour, -2, -side * (11 - 3 * r), tAng, 13.5 - 2 * r, 8);
   }
+
   ctx.restore();
+
+  // Raised thumb in world space so it points cleanly upward
   if (thumbUp) {
-    // the thumb pointing straight up from the fist
-    digit(ctx, colour, hx - side * 4, hy - 12, -Math.PI / 2, 22, 11);
+    digit(ctx, colour, hx - side * 2, hy - 13, -Math.PI / 2 + side * 0.08, 19, 9.5);
   }
 }
 
