@@ -50,8 +50,8 @@ export function celShade(ctx, path, x0, amount = 0.13) {
 }
 
 /** A limb: a thick rounded line through points, with a thin darker edge. */
-export function limb(ctx, pts, width, colour) {
-  ctx.lineCap = "round";
+export function limb(ctx, pts, width, colour, cap = "round") {
+  ctx.lineCap = cap;
   ctx.lineJoin = "round";
   for (const [w, c] of [
     [width + 6, line(colour)],
@@ -81,6 +81,15 @@ function ik(S, P, a, b, side) {
     dx *= max / d;
     dy *= max / d;
     d = max;
+  }
+  // A hand close to the shoulder is reached by bringing the forearm toward the
+  // viewer, not by sticking the elbow out sideways: shorten (foreshorten) the
+  // bones so the arm only bends as much as it would seen from the front.
+  const relaxed = (a + b) * 0.86;
+  if (d < relaxed) {
+    const k = clamp(d / relaxed, 0.5, 1);
+    a *= k;
+    b *= k;
   }
   const ang = Math.atan2(dy, dx);
   const A = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d || 1), -1, 1));
@@ -185,9 +194,10 @@ export function person(ctx, o) {
       F = [sd * (150 - up * 50), 2];
       K = [sd * (95 - up * 10), -26 - up * 70];
     }
-    limb(ctx, [Hp, K, F], 46, sd > 0 ? shade(trousers, -8) : trousers);
-    // shoe, pointing the way the person faces
-    paint(ctx, look.shoes || "#2a2d34", () => ctx.roundRect(F[0] - 32 + face * 14, F[1] - 22, 64, 28, 13), 3);
+    // shoe first (front view: a rounded toe with a sole), turned the way the person faces
+    shoe(ctx, F[0] + sd * 4 + face * 12, F[1], look.shoes || "#2a2d34", face, sd);
+    // then the trouser leg, its hem over the top of the shoe
+    limb(ctx, [Hp, K, [F[0], F[1] - 26]], 46, sd > 0 ? shade(trousers, -8) : trousers, "butt");
   }
 
   // ---- upper body, leaning about the hips ----
@@ -202,6 +212,58 @@ export function person(ctx, o) {
     return [dx * Math.cos(lean) - dy * Math.sin(lean), hipY + 30 + dx * Math.sin(lean) + dy * Math.cos(lean)];
   };
   const top = look.top;
+  // ---- arms (IK to the hand targets) ----
+  // Anchors on the body, in world space, so a scene can say "phone at the right ear".
+  const anchors = {
+    earL: toWorld(rot([headC[0] - M.head * 0.92 + face * 14, headC[1] + 10])),
+    earR: toWorld(rot([headC[0] + M.head * 0.92 + face * 14, headC[1] + 10])),
+    mouth: toWorld(rot([headC[0] + face * 20, headC[1] + 40])),
+    chest: toWorld(rot([0, sh + 95])),
+    waist: toWorld(rot([0, hipY + 10])),
+    hipL: toWorld([-90, hipY + 10]),
+    hipR: toWorld([90, hipY + 10]),
+    head: toWorld(rot(headC)),
+  };
+  const idle = (k) => [3 * Math.sin(t * TAU * 0.33 + seed + k), 4 * Math.sin(t * TAU * 0.41 + seed * 2 + k)];
+  const swingArm = (sd) => (walking ? Math.cos(wph + (sd > 0 ? 0 : Math.PI)) * 26 : 0);
+  const rest = (sd) => {
+    const i = idle(sd);
+    return [sd * (80 + crouch * 30) + i[0] + swingArm(sd), hipY + 2 + i[1] - Math.abs(swingArm(sd)) * 0.3];
+  };
+  const target = (p, sd) => {
+    if (typeof p === "function") p = p(anchors);
+    if (typeof p === "string") p = anchors[p];
+    if (!p) return rest(sd);
+    const L = toLocal(p);
+    const i = idle(sd + 3);
+    return [L[0] + i[0] * 0.4, L[1] + i[1] * 0.4];
+  };
+  const tl = target(o.handL, -1);
+  const tr = target(o.handR, 1);
+  // shoulders follow the hands a little: they lift when a hand goes up and
+  // come forward (inward) when a hand reaches across, so the body moves with the arm
+  const shoulder = (sd, T) => {
+    const S0 = rot([sd * 62, sh + 22]);
+    const up = clamp((S0[1] + 40 - T[1]) / 200, 0, 1); // hand above chest
+    const across = clamp((sd * (S0[0] - T[0])) / 160, 0, 1); // hand reaching to the other side
+    const far = clamp((Math.hypot(T[0] - S0[0], T[1] - S0[1]) - 170) / 60, 0, 1); // nearly full reach
+    const dir = [T[0] - S0[0], T[1] - S0[1]];
+    const dl = Math.hypot(dir[0], dir[1]) || 1;
+    return [S0[0] - sd * across * 10 + (dir[0] / dl) * far * 10, S0[1] - up * 12 + (dir[1] / dl) * far * 6];
+  };
+  const SL = shoulder(-1, tl);
+  const SR = shoulder(1, tr);
+  const armL = ik(SL, tl, M.upper, M.fore, -1);
+  const armR = ik(SR, tr, M.upper, M.fore, 1);
+  // First pass: the whole arms, behind the body, so each arm comes out from
+  // behind the shoulder (drawn without the lean, as the arm points are already leaned).
+  ctx.save();
+  ctx.translate(0, hipY + 30);
+  ctx.rotate(-lean);
+  ctx.translate(0, -hipY - 30);
+  arm(ctx, SL, armL, top);
+  arm(ctx, SR, armR, shade(top, -6));
+  ctx.restore();
   const torsoPath = () => {
     ctx.moveTo(-74, sh + 26);
     ctx.quadraticCurveTo(-74, sh - 4, -44, sh - 6);
@@ -281,51 +343,18 @@ export function person(ctx, o) {
   ctx.restore();
   ctx.restore(); // end of lean
 
-  // ---- arms (IK to the hand targets) ----
-  // Anchors on the body, in world space, so a scene can say "phone at the right ear".
-  const anchors = {
-    earL: toWorld(rot([headC[0] - M.head * 0.92 + face * 14, headC[1] + 10])),
-    earR: toWorld(rot([headC[0] + M.head * 0.92 + face * 14, headC[1] + 10])),
-    mouth: toWorld(rot([headC[0] + face * 20, headC[1] + 40])),
-    chest: toWorld(rot([0, sh + 95])),
-    waist: toWorld(rot([0, hipY + 10])),
-    hipL: toWorld([-90, hipY + 10]),
-    hipR: toWorld([90, hipY + 10]),
-    head: toWorld(rot(headC)),
-  };
-  const idle = (k) => [3 * Math.sin(t * TAU * 0.33 + seed + k), 4 * Math.sin(t * TAU * 0.41 + seed * 2 + k)];
-  const swingArm = (sd) => (walking ? Math.cos(wph + (sd > 0 ? 0 : Math.PI)) * 26 : 0);
-  const rest = (sd) => {
-    const i = idle(sd);
-    return [sd * (80 + crouch * 30) + i[0] + swingArm(sd), hipY + 2 + i[1] - Math.abs(swingArm(sd)) * 0.3];
-  };
-  const target = (p, sd) => {
-    if (typeof p === "function") p = p(anchors);
-    if (typeof p === "string") p = anchors[p];
-    if (!p) return rest(sd);
-    const L = toLocal(p);
-    const i = idle(sd + 3);
-    return [L[0] + i[0] * 0.4, L[1] + i[1] * 0.4];
-  };
-  const tl = target(o.handL, -1);
-  const tr = target(o.handR, 1);
-  // shoulders follow the hands a little: they lift when a hand goes up and
-  // come forward (inward) when a hand reaches across, so the body moves with the arm
-  const shoulder = (sd, T) => {
-    const S0 = rot([sd * 62, sh + 22]);
-    const up = clamp((S0[1] + 40 - T[1]) / 200, 0, 1); // hand above chest
-    const across = clamp((sd * (S0[0] - T[0])) / 160, 0, 1); // hand reaching to the other side
-    const far = clamp((Math.hypot(T[0] - S0[0], T[1] - S0[1]) - 170) / 60, 0, 1); // nearly full reach
-    const dir = [T[0] - S0[0], T[1] - S0[1]];
-    const dl = Math.hypot(dir[0], dir[1]) || 1;
-    return [S0[0] - sd * across * 10 + (dir[0] / dl) * far * 10, S0[1] - up * 12 + (dir[1] / dl) * far * 6];
-  };
-  const SL = shoulder(-1, tl);
-  const SR = shoulder(1, tr);
-  const armL = ik(SL, tl, M.upper, M.fore, -1);
-  const armR = ik(SR, tr, M.upper, M.fore, 1);
-  arm(ctx, SL, armL, top, look.skin, -1);
-  arm(ctx, SR, armR, shade(top, -6), look.skin, 1);
+  // Second pass: the arms again in front of the body (a hand can cross the
+  // chest), leaving out a round area at each shoulder so the joint stays hidden
+  // under the torso's own shoulder line.
+  for (const [Sx, A, c] of [[SL, armL, top], [SR, armR, shade(top, -6)]]) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-3000, -3000, 6000, 6000);
+    ctx.arc(Sx[0], Sx[1], 30, 0, TAU);
+    ctx.clip("evenodd");
+    arm(ctx, Sx, A, c);
+    ctx.restore();
+  }
 
   const hands = { L: toWorld(armL.H), R: toWorld(armR.H), head: anchors.head, ...anchors };
   if (o.hold) {
@@ -344,109 +373,81 @@ export function person(ctx, o) {
 }
 
 /**
- * An arm as one soft tapered shape: a round shoulder, a sleeve that narrows
- * to the elbow, a slightly thinner forearm and a wrist, with a smooth bend at
- * the elbow instead of two sticks.
+ * An arm: a sleeve from shoulder to elbow and a slightly thinner forearm, drawn
+ * as two rounded strokes (all outlines first, then all fills) so the shoulder
+ * and elbow are always smooth round joints with no seams.
  */
-function arm(ctx, S, a, sleeve, skin, side) {
+function arm(ctx, S, a, sleeve) {
   const { E, H } = a;
-  const seg = (P, Q, w0, w1) => {
-    const ang = Math.atan2(Q[1] - P[1], Q[0] - P[0]);
-    const nx = -Math.sin(ang);
-    const ny = Math.cos(ang);
-    return [
-      [P[0] + nx * w0, P[1] + ny * w0],
-      [Q[0] + nx * w1, Q[1] + ny * w1],
-      [Q[0] - nx * w1, Q[1] - ny * w1],
-      [P[0] - nx * w0, P[1] - ny * w0],
-    ];
-  };
-  const up = seg(S, E, 19, 15);
-  const lo = seg(E, H, 15, 11);
-  const shape = () => {
-    // outer edge: shoulder -> elbow -> wrist, back along the inner edge, rounded at each joint
-    ctx.moveTo(up[0][0], up[0][1]);
-    ctx.quadraticCurveTo(up[1][0], up[1][1], (up[1][0] + lo[0][0]) / 2, (up[1][1] + lo[0][1]) / 2);
-    ctx.quadraticCurveTo(lo[0][0], lo[0][1], lo[1][0], lo[1][1]);
-    ctx.lineTo(lo[2][0], lo[2][1]);
-    ctx.quadraticCurveTo(lo[3][0], lo[3][1], (lo[3][0] + up[2][0]) / 2, (lo[3][1] + up[2][1]) / 2);
-    ctx.quadraticCurveTo(up[2][0], up[2][1], up[3][0], up[3][1]);
-    ctx.arc(S[0], S[1], 19, Math.atan2(up[3][1] - S[1], up[3][0] - S[0]), Math.atan2(up[0][1] - S[1], up[0][0] - S[0]));
-    ctx.closePath();
-  };
-  // elbow and shoulder caps so the bend stays round whichever way it folds
-  paint(ctx, sleeve, () => ctx.arc(E[0], E[1], 15, 0, TAU), 4);
-  paint(ctx, sleeve, shape, 4);
-  ctx.fillStyle = sleeve;
-  ctx.beginPath();
-  ctx.arc(E[0], E[1], 13, 0, TAU);
-  ctx.fill();
-  // a crease on the inside of the bend
-  const bend = Math.abs(Math.atan2(H[1] - E[1], H[0] - E[0]) - Math.atan2(E[1] - S[1], E[0] - S[0]));
-  if (bend > 0.5 && bend < TAU - 0.5) {
-    ctx.strokeStyle = line(sleeve);
-    ctx.lineWidth = 3;
-    ctx.lineCap = "round";
-    const m = [(S[0] + H[0]) / 2, (S[1] + H[1]) / 2];
-    const d = Math.hypot(m[0] - E[0], m[1] - E[1]) || 1;
-    const c = [E[0] + ((m[0] - E[0]) / d) * 9, E[1] + ((m[1] - E[1]) / d) * 9];
-    ctx.beginPath();
-    ctx.moveTo(c[0] - ((m[1] - E[1]) / d) * 5, c[1] + ((m[0] - E[0]) / d) * 5);
-    ctx.lineTo(c[0] + ((m[1] - E[1]) / d) * 5, c[1] - ((m[0] - E[0]) / d) * 5);
-    ctx.stroke();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const segs = [
+    [S, E, 30],
+    [E, H, 30],
+  ];
+  for (const pass of [0, 1]) {
+    for (const [P, Q, w] of segs) {
+      ctx.beginPath();
+      ctx.moveTo(P[0], P[1]);
+      ctx.lineTo(Q[0], Q[1]);
+      ctx.lineWidth = pass ? w : w + 7;
+      ctx.strokeStyle = pass ? sleeve : line(sleeve);
+      ctx.stroke();
+    }
   }
-  // cuff at the wrist
-  const ang = Math.atan2(H[1] - E[1], H[0] - E[0]);
-  ctx.save();
-  ctx.translate(H[0] - Math.cos(ang) * 12, H[1] - Math.sin(ang) * 12);
-  ctx.rotate(ang);
-  paint(ctx, shade(sleeve, -8), () => ctx.roundRect(-7, -13, 12, 26, 5), 3);
-  ctx.restore();
 }
 
 /**
- * A hand at the end of the forearm. grip: fingers curl round a held object
- * (drawn after the prop, so they wrap over it). fist: closed. Otherwise open
- * with a thumb.
+ * A hand at the end of the forearm, in the flat explainer style: a simple
+ * mitten (fingers together) with a thumb. grip: the fingers wrap over what is
+ * held (drawn after the prop). fist: closed.
  */
 function hand(ctx, arm, side, colour, fist, thumbUp, grip) {
   const [hx, hy] = arm.H;
   if (thumbUp) {
-    paint(ctx, colour, () => ctx.roundRect(hx - 22, hy - 18, 44, 40, 14), 3);
-    paint(ctx, colour, () => ctx.roundRect(hx - side * 6 - 8, hy - 48, 18, 36, 9), 3);
+    paint(ctx, colour, () => ctx.roundRect(hx - 19, hy - 14, 38, 34, 13), 3);
+    paint(ctx, colour, () => ctx.roundRect(hx - side * 4 - 8, hy - 42, 16, 32, 8), 3);
     return;
   }
   const ang = Math.atan2(arm.H[1] - arm.E[1], arm.H[0] - arm.E[0]);
   ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(ang);
-  if (grip) {
-    // palm, then four curled fingers across the front
-    paint(ctx, colour, () => ctx.ellipse(4, 0, 20, 19, 0, 0, TAU), 3);
-    const fc = shade(colour, -6);
-    for (let i = 0; i < 4; i++) {
-      const fy = -13 + i * 8.6;
-      paint(ctx, fc, () => ctx.roundRect(8, fy - 4.5, 17 - Math.abs(i - 1.5) * 2, 9, 4.5), 2);
-    }
-    paint(ctx, colour, () => ctx.ellipse(10, -side * 15, 10, 6.5, side * 0.6, 0, TAU), 3); // thumb over the top
+  if (grip || fist) {
+    // a closed hand: one rounded shape, a single soft line where the fingers fold
+    paint(ctx, colour, () => ctx.roundRect(-12, -17, 34, 34, 14), 3);
+    ctx.strokeStyle = line(colour);
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(12, -9);
+    ctx.lineTo(12, 9);
+    ctx.stroke();
+    paint(ctx, colour, () => ctx.ellipse(2, -side * 14, 10, 6, 0, 0, TAU), 3); // thumb
   } else {
-    paint(ctx, colour, () => ctx.ellipse(6, 0, 21, 18, 0, 0, TAU), 3);
-    if (fist) {
-      ctx.strokeStyle = line(colour);
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        ctx.moveTo(16, -8 + i * 8);
-        ctx.lineTo(24, -8 + i * 8);
-        ctx.stroke();
-      }
-    } else {
-      // fingers together, then the thumb
-      paint(ctx, colour, () => ctx.roundRect(14, -14, 20, 28, 11), 3);
-      paint(ctx, colour, () => ctx.ellipse(4, -side * 17, 11, 7, -side * 0.6, 0, TAU), 3);
-    }
+    // open hand: fingers together in one rounded mitten
+    paint(ctx, colour, () => ctx.roundRect(-10, -15, 42, 30, 14), 3);
+    paint(ctx, colour, () => ctx.ellipse(4, -side * 15, 11, 6.5, -side * 0.5, 0, TAU), 3); // thumb
   }
   ctx.restore();
+}
+
+/** A shoe seen from the front: a rounded toe on a lighter sole, turned with the face. */
+function shoe(ctx, x, y, colour, face, sd) {
+  const w = 62;
+  const turn = face * 10;
+  paint(ctx, shade(colour, 35), () => ctx.roundRect(x - w / 2 + turn, y - 9, w, 12, 6), 3); // sole
+  paint(ctx, colour, () => {
+    ctx.moveTo(x - w / 2 + 2 + turn, y - 6);
+    ctx.quadraticCurveTo(x - w / 2 + turn, y - 34, x - 6 + turn * 1.4, y - 36);
+    ctx.quadraticCurveTo(x + w / 2 + turn, y - 34, x + w / 2 - 2 + turn, y - 6);
+    ctx.closePath();
+  }, 3);
+  // a soft shine on the toe
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.beginPath();
+  ctx.ellipse(x - 10 + turn * 1.6, y - 24, 11, 5, -0.2, 0, TAU);
+  ctx.fill();
 }
 
 function drawHead(ctx, o, look, face, eye, t, seed) {

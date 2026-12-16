@@ -637,8 +637,8 @@ const SCENES = {
         face,
         crouch,
         lookAt: u < 1.4 ? [640, 1100] : u < 4.6 ? [1380, 1000] : [640, 1000],
-        handL: carrying ? [bx - 94, by - 60] : u < 1.3 && u > 0.5 ? lerp([x - 100, 1010], [x - 94, startY - 60], span(u, 0.5, 1.1)) : null,
-        handR: carrying ? [bx + 94, by - 60] : u < 1.3 && u > 0.5 ? lerp([x + 100, 1010], [x + 94, startY - 60], span(u, 0.5, 1.1)) : null,
+        handL: carrying ? [bx - 84, by - 60] : u < 1.3 && u > 0.5 ? lerp([x - 100, 1010], [x - 94, startY - 60], span(u, 0.5, 1.1)) : null,
+        handR: carrying ? [bx + 84, by - 60] : u < 1.3 && u > 0.5 ? lerp([x + 100, 1010], [x + 94, startY - 60], span(u, 0.5, 1.1)) : null,
         grip: carrying,
         hold: (c) => {
           // the box is in front of the cleaner: on the floor until lifted, then held close
