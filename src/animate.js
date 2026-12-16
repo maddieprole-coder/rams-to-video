@@ -4,9 +4,12 @@
 // the screen (see scenes.js). A line with no scene of its own keeps the scene
 // before it running; the opening lines get a supervisor briefing a cleaner.
 // A scene keeps playing across sentences about the same thing, and the next
-// scene starts on a clean cut with a change of framing. An animated title card opens the video,
+// scene starts on a clean cut with a change of framing. No scene is shown
+// twice: when the ready-made scenes for a sentence have all been used, or a
+// scene has run long, a scene is generated from what the sentence says
+// (compose.js). An animated title card opens the video,
 // captions show what is being said, and a thin bar shows how far through it is.
-import { pickScene, drawScene, sceneVariant } from "./scenes.js";
+import { pickScenes, drawScene, sceneVariant, generatedVariant } from "./scenes.js";
 
 const BRAND = "#1f7a4d";
 const FONT = "'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
@@ -72,22 +75,58 @@ export function animatedScene({ W, H, total, fadeIn, fadeOut, captions, title, s
   let seed = 0;
   for (const ch of title || "") seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const MIN_SCENE = 2.6; // shorter scenes feel like flicker: fold them into the one before
+  const MAX_SCENE = 9; // a scene that has played this long gives way to a fresh one
+  // Each scene is shown once per video. A sentence that would bring a scene
+  // back gets its next best unused scene, or else a scene generated from what
+  // it says. A sentence with nothing to show keeps the current scene, unless
+  // that has run long, when a scene is generated from the sentence instead.
+  const used = new Set();
+  const BGS = ["openoffice", "corridor", "office", "kitchen", "washroom", "cupboard"];
+  let gen = 0;
+  const generated = (text) => {
+    // no two generated scenes alike: same room, same job and same kit get a new room
+    const variant = generatedVariant(seed + 7 * ++gen, text);
+    const sig = (pl) => `${pl.bg}/${pl.action}/${pl.main}`;
+    for (let k = 0; used.has(sig(variant.plan)) && k < BGS.length; k++) variant.plan.bg = BGS[(gen + k) % BGS.length];
+    used.add(sig(variant.plan));
+    return variant;
+  };
+
+  // 1. Group the captions: a run about the same thing is one segment; a run
+  //    that has gone on long is cut so a fresh scene can start.
   let segments = [];
-  captions.forEach((c, i) => {
+  captions.forEach((c) => {
     const last = segments.at(-1);
-    const name = pickScene(c.text) || (last ? last.name : "briefing");
-    if (last && last.name === name) last.to = c.to;
-    else segments.push({ name, from: c.from, to: c.to, variant: sceneVariant(seed, c.text) });
+    const cands = pickScenes(c.text);
+    const long = last && c.to - last.from > MAX_SCENE;
+    // same topic: keep going; nothing to show: keep going unless it has run long
+    if (last && (cands[0] === last.cands[0] || (cands.length === 0 && !long))) {
+      last.to = c.to;
+      last.text += " " + c.text;
+      return;
+    }
+    segments.push({ from: c.from, to: c.to, cands: last || cands.length ? cands : ["briefing"], text: c.text });
   });
-  if (!segments.length) segments.push({ name: "briefing", from: 0, to: total, variant: sceneVariant(seed, "") });
+  if (!segments.length) segments.push({ from: 0, to: total, cands: ["briefing"], text: "" });
+  // 2. Fold scenes too short to take in into the one before.
   const merged = [];
   for (const g of segments) {
     const last = merged.at(-1);
-    if (last && (g.to - g.from < MIN_SCENE || last.name === g.name)) last.to = g.to;
+    if (last && g.to - g.from < MIN_SCENE) last.to = g.to;
     else merged.push({ ...g });
   }
   if (merged.length > 1 && merged[0].to - merged[0].from < MIN_SCENE) merged.splice(0, 2, { ...merged[1], from: merged[0].from });
-  segments = merged;
+  // 3. Cast each segment, never showing a scene twice: its best scene, or its
+  //    second best when that is a close match, or else one generated from
+  //    what is being said.
+  segments = merged.map((g) => {
+    const fresh = g.cands.slice(0, 2).find((n) => !used.has(n));
+    if (fresh) {
+      used.add(fresh);
+      return { ...g, name: fresh, variant: sceneVariant(seed, g.text) };
+    }
+    return { ...g, name: "gen", variant: generated(g.text) };
+  });
   // Back to back: each scene runs from where the last one ended; the first from the start.
   segments[0].from = 0;
   for (let k = 1; k < segments.length; k++) segments[k].from = segments[k - 1].to = (segments[k - 1].to + segments[k].from) / 2;

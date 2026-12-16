@@ -139,9 +139,24 @@ export function person(ctx, o) {
   const sit = !!o.sit;
   const crouch = sit ? 0 : clamp(o.crouch || 0, 0, 1);
   const walking = o.walk != null;
-  const wph = walking ? o.walk * TAU : 0;
   const breathe = Math.sin(t * TAU * 0.27 + seed);
-  const bob = walking ? -Math.abs(Math.cos(wph)) * 10 + 5 : 0;
+  // Walk cycle (phase 0..1 per two steps). Each foot is planted for 60% of
+  // the cycle and slides back under the body at exactly the walking speed (so
+  // it stays still on the floor), then swings forward in a lifted arc. The
+  // body is lowest as each foot lands and highest as the legs pass.
+  const dir = o.walkDir ?? (Math.sign(o.face || 0) || 1);
+  const STEP = 240; // body travel per cycle (walkAt's stride)
+  const legPhase = (sd) => (((o.walk || 0) + (sd > 0 ? 0.5 : 0)) % 1 + 1) % 1;
+  const footWalk = (sd) => {
+    const p = legPhase(sd);
+    const half = STEP * 0.3; // foot runs from +half to -half while planted
+    if (p < 0.6) return { x: dir * (half - (p / 0.6) * 2 * half), lift: 0, swing: 0 };
+    const u = (p - 0.6) / 0.4;
+    const e = u * u * (3 - 2 * u);
+    return { x: dir * (-half + e * 2 * half), lift: Math.sin(u * Math.PI) * 34, swing: Math.sin(u * Math.PI) };
+  };
+  const bob = walking ? 7 * Math.cos(o.walk * TAU * 2) - 2 : 0;
+  const sway = walking ? 6 * Math.sin(o.walk * TAU) : 0; // weight over the planted foot
 
   // world <-> local
   const toLocal = (p) => [(p[0] - x) / s, (p[1] - y) / s];
@@ -180,14 +195,17 @@ export function person(ctx, o) {
   for (const sd of [-1, 1]) {
     let lift = 0;
     let swing = 0;
+    let kneeFwd = 0;
     if (walking) {
-      const a = wph + (sd > 0 ? Math.PI : 0);
-      lift = Math.max(0, Math.sin(a)) * 30;
-      swing = Math.cos(a) * 34 * Math.sign(face || 1);
+      const f = footWalk(sd);
+      lift = f.lift;
+      swing = f.x;
+      kneeFwd = f.swing; // the knee bends forward as the leg swings through
     }
-    const Hp = [sd * 34, hipY + 20];
-    let F = [sd * (40 + crouch * 26) + swing, -lift];
-    let K = [(Hp[0] + F[0]) / 2 + sd * crouch * 44 + swing * 0.3, (Hp[1] + F[1]) / 2 - lift * 0.5 - crouch * 10];
+    const Hp = [sd * 30 + sway, hipY + 20];
+    let F = [sd * (36 + crouch * 26) + swing * 0.62, -lift];
+    // seen three-quarter on, a step reads mostly as the feet moving across the frame
+    let K = [(Hp[0] + F[0]) / 2 + sd * crouch * 44 + dir * kneeFwd * 26, (Hp[1] + F[1]) / 2 - lift * 0.35 - crouch * 10 - kneeFwd * 8];
     if (sit) {
       // sitting on the floor: legs out in front, one knee drawn up unless o.sit says "out"
       const up = o.sit === "out" ? 0 : sd < 0 ? 1 : 0.25;
@@ -225,10 +243,13 @@ export function person(ctx, o) {
     head: toWorld(rot(headC)),
   };
   const idle = (k) => [3 * Math.sin(t * TAU * 0.33 + seed + k), 4 * Math.sin(t * TAU * 0.41 + seed * 2 + k)];
-  const swingArm = (sd) => (walking ? Math.cos(wph + (sd > 0 ? 0 : Math.PI)) * 26 : 0);
+  // arms swing opposite the legs: the arm on the side of the back foot comes forward
+  const swingArm = (sd) => (walking ? -Math.sin((o.walk + (sd > 0 ? 0.5 : 0)) * TAU + 0.6) : 0);
   const rest = (sd) => {
     const i = idle(sd);
-    return [sd * (80 + crouch * 30) + i[0] + swingArm(sd), hipY + 2 + i[1] - Math.abs(swingArm(sd)) * 0.3];
+    const sw = swingArm(sd);
+    const fwd = Math.max(0, sw); // swinging forward: the elbow bends and the hand rises
+    return [sd * (80 + crouch * 30) + i[0] + sw * dir * 30 + sway * 0.5, hipY + 2 + i[1] - Math.abs(sw) * 10 - fwd * 18];
   };
   const target = (p, sd) => {
     if (typeof p === "function") p = p(anchors);

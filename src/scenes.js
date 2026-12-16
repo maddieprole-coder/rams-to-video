@@ -11,6 +11,7 @@
 
 import { person, walkAt, paint, shade, limb } from "./rig.js";
 import * as P from "./props.js";
+import { planScene, drawPlan } from "./compose.js";
 
 const W = 1920;
 const H = 1440;
@@ -47,7 +48,7 @@ const RULES = [
   ["wipe", /\b(clean\w*|wip\w*|cloths?|basins?|toilets?|surfaces?|taps?|dust\w*|colour[- ]coded)\b/i],
   ["report", /\b(report\w*|supervisor|manager|near miss\w*|record\w*|defects?|accidents?|incidents?)\b/i],
   ["inspect", /\b(monitor\w*|review\w*|checks?|checked|inspect\w*|walk-?rounds?|audit\w*|supervis\w*)\b/i],
-  ["thumbs", /\b(confirm\w*|understood|declaration|responsibilit\w*|sign\w*)\b/i],
+  ["thumbs", /\b(confirm\w*|understood|declaration|responsibilit\w*|sign (off|here|below|the)|signed|signature|sign-off)\b/i],
 ];
 
 function match(text) {
@@ -69,6 +70,22 @@ export function pickScene(text) {
     if (hit) return hit;
   }
   return match(text);
+}
+
+/**
+ * Every scene that fits a sentence, best first (pickScene's choice, then the
+ * other matches), so a video can use the next best when one has been shown.
+ */
+export function pickScenes(text) {
+  const best = pickScene(text);
+  if (!best) return [];
+  const all = RULES.filter(([, re]) => re.test(text)).map(([n]) => n);
+  return [best, ...all.filter((n) => n !== best)];
+}
+
+/** A scene generated from the sentence itself (see compose.js). */
+export function generatedVariant(seed, text) {
+  return { ...sceneVariant(seed, text), plan: planScene(text, seed) };
 }
 
 /** A cloth or bin colour named in the sentence (colour-coded cleaning). */
@@ -1475,8 +1492,11 @@ export function sceneVariant(seed, text) {
  * Draw a scene. variant.shot varies the framing from cut to cut:
  * 0 the scene's usual shot, 1 a little wider, 2 a little closer.
  */
+const KIT = { person, walkAt, P, key, span, lerp, F, NITRILE, BOSS, OFFICE, cleanersTrolley, worktop };
+const GENERATED = { zoom: 1.2 };
+
 export function drawScene(ctx, name, t, variant) {
-  const sc = SCENES[name] || SCENES.briefing;
+  const sc = name === "gen" && variant.plan ? { ...GENERATED, bg: variant.plan.bg, draw: (c, tt, v) => drawPlan(c, tt, v.plan, v, KIT) } : SCENES[name] || SCENES.briefing;
   ctx.save();
   const shot = [1, 0.92, 1.08][variant.shot || 0];
   const z = (sc.zoom ?? 1.25) * shot + 0.04 * easeOut(t / 6);

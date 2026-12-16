@@ -5,10 +5,10 @@
 <body>
 <h1>Scene gallery</h1>
 <p>Every cartoon scene, animated. Open with <code>npm run dev</code> then <code>/tools/scenes.html</code>.
-Add <code>?t=1.5</code> to freeze all scenes at one moment, or <code>?scene=waste</code> to show one scene as a strip of moments.</p>
+Add <code>?t=1.5</code> to freeze all scenes at one moment, or <code>?scene=waste</code> to show one scene as a strip of moments, or <code>?gen=Keep cables tidy</code> for the scene generated from a sentence.</p>
 <div class="g" id="g"></div>
 <script type="module">
-import { SCENE_NAMES, drawScene, sceneVariant } from "../src/scenes.js";
+import { SCENE_NAMES, drawScene, sceneVariant, generatedVariant } from "../src/scenes.js";
 const q = new URLSearchParams(location.search);
 const frozen = q.get("t");
 const one = q.get("scene");
@@ -19,7 +19,16 @@ const make = (label) => {
   document.getElementById("g").append(f);
   return c.getContext("2d");
 };
-if (one) {
+const genText = q.get("gen");
+if (genText) {
+  // a scene generated from a sentence: ?gen=Keep cables tidy and out of walkways.
+  const from = +(q.get("from") || 0), step = +(q.get("step") || 0.6);
+  const n = +(q.get("n") || 12);
+  const v = generatedVariant(+(q.get("seed") || 0), genText);
+  document.querySelector("h1").textContent = JSON.stringify(v.plan);
+  for (let i = 0; i < n; i++) drawScene(make(`${(from + i * step).toFixed(1)} s`), "gen", from + i * step, v);
+  document.body.dataset.ready = "1";
+} else if (one) {
   // a strip: the scene at 12 moments, 0.5 s apart from ?from= (default 0)
   const from = +(q.get("from") || 0), step = +(q.get("step") || 0.5);
   const n = +(q.get("n") || 12);

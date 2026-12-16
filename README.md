@@ -52,6 +52,13 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
   out of a pocket, is dialled, then goes to the ear; a box is lifted with bent
   knees). Scenes change with a cut and a new framing, and there is a title card,
   captions and a progress bar.
+- No scene is shown twice in a video. When the ready-made scenes for a line have
+  been used, or one has run long, a scene is generated from what the line says
+  (`src/compose.js`): where it happens, the equipment it names, what the cleaner
+  should do (check, clean, put out, carry, wear, report, stop, clear) and who else
+  is there. The cleaner walks up, does it, and the warning turns into a tick.
+- Walking: planted feet don't slide, the knee bends as the leg swings through, the
+  body rises and falls with each step and the arms swing against the legs.
 - Every cable on screen runs to a wall socket (or, when the job says to unplug,
   to a plug lying on the floor): nothing has a loose end.
 - A *Stop* button for each video, and the *Stop after declaration* setting is now saved.
@@ -72,7 +79,8 @@ npm run dev
 
 Then open `http://localhost:5173/tools/scenes.html`. Add `?t=2` to freeze every scene
 at one moment, or `?scene=waste&step=0.5` for one scene as a strip of moments
-(`&cols=2&n=4` for bigger frames).
+(`&cols=2&n=4` for bigger frames), or `?gen=Keep cables tidy and out of walkways` for
+the scene generated from a sentence.
 
 Current scenes: wet floor, clutter, PPE, chemicals, evacuation, calling 999, sharps,
 lifting, electrical (vacuum cable check), ladders, MEWP / scissor lift, wet extraction,
@@ -94,6 +102,7 @@ inspection, combustible build-up, sign-off.
 | `src/animate.js` | Animated style: camera, title, captions, scenes |
 | `src/rig.js` | The character: posed by hand targets (two-bone IK with soft tapered arms, shoulders that follow the hands, gripping hands), crouch, sit, walk, lean, face, moods and PPE |
 | `src/props.js` | Equipment and props: mops, signs, bins and bags, vacuums with mains leads, ladders, phones, boxes and more |
+| `src/compose.js` | Builds a scene from a sentence when no ready-made one is left |
 | `src/scenes.js` | The settings, the scenes (keyframed acting) and the rules that pick a scene for each sentence |
 | `src/main.js` | The page: settings, jobs, batch runner |
 
