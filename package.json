@@ -1,0 +1,27 @@
+{
+  "name": "rams-to-video",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Turn Word risk assessments (RAMS) into short narrated training videos, entirely in the browser.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && vite build --mode single",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "docx-preview": "0.3.7",
+    "html2canvas-pro": "2.5.0",
+    "jszip": "3.10.1",
+    "kokoro-js": "1.2.1",
+    "mp4-muxer": "5.2.2"
+  },
+  "devDependencies": {
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "overrides": {
+    "@huggingface/transformers": "3.8.1"
+  }
+}

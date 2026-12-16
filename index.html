@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAMS to Video</title>
+<style>
+:root{--ink:#1d2433;--muted:#5d6678;--line:#dfe3ea;--bg:#f5f7fa;--brand:#1f7a4d;--brand2:#e8f4ee;--warn:#b3261e}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1100px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:17px;margin:0 0 12px}
+h3{font-size:17px;margin:0}
+.muted{color:var(--muted);margin:4px 0 12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}
+#drop{border:2px dashed #b9c2cf;border-radius:12px;background:#fff;padding:36px;text-align:center;cursor:pointer;transition:.15s}
+#drop.over{border-color:var(--brand);background:var(--brand2)}
+#drop strong{display:block;font-size:17px;margin-bottom:4px}
+details summary{cursor:pointer;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}
+input,select,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid #c9d0db;border-radius:8px;background:#fff;color:inherit}
+textarea{resize:vertical}
+.audit ul{margin:4px 0 0 18px;padding:0}.audit li{margin:2px 0}
+.flag{margin:6px 0;padding:6px 10px;border-radius:6px;background:#fff6e0;color:#7a5200;font-size:13px}textarea.flagged{border-color:#e0a800;box-shadow:0 0 0 2px #ffe8a3}
+input[type=checkbox]{width:auto;margin-right:6px}
+button,.button{font:inherit;font-weight:600;padding:9px 16px;border-radius:8px;border:1px solid #c9d0db;background:#fff;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.small{padding:4px 10px;font-size:13px;margin-top:6px}
+.batch{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:8px;z-index:5;font-weight:600}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid #c9d0db;border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite;margin-right:8px;vertical-align:-1px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.status progress{width:320px;max-width:70%}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.jobhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.slide{display:grid;grid-template-columns:260px 1fr;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.thumb img{width:100%;border:1px solid var(--line);border-radius:6px;cursor:zoom-in;display:block}
+.thumb span{font-size:12px;color:var(--muted)}
+.status{margin-top:12px;font-weight:600}
+.out video{width:100%;max-width:720px;margin-top:12px;border-radius:8px;background:#000;display:block}
+progress{width:260px;vertical-align:middle}
+#voicebar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 20px;display:flex;gap:12px;align-items:center;font-size:14px}
+#error{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--warn);color:#fff;padding:10px 16px;border-radius:8px;max-width:90vw;z-index:9}
+#tryout{font-family:ui-monospace,monospace;font-size:13px;background:var(--bg);border-radius:8px;padding:8px 10px;margin-top:6px;min-height:36px}
+dialog{border:0;border-radius:10px;padding:0;max-width:95vw}
+dialog img{display:block;max-width:95vw;max-height:90vh}
+@media (max-width:700px){.slide{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>RAMS to Video</h1>
+  <p class="muted">Turn a Word risk assessment into a short narrated video: landscape slides, a voiceover for each slide, and a push transition between them. Everything runs on this computer; your documents are not uploaded anywhere.</p>
+
+  <label id="drop" for="file">
+    <strong>Drop Word documents here</strong>
+    <span class="muted">or click to choose .docx files. Pick as many as you like: up to 5 are made at the same time</span>
+    <input id="file" type="file" accept=".docx" multiple hidden>
+  </label>
+
+  <details class="card">
+    <summary>Settings</summary>
+    <div class="grid">
+      <div><label for="voice">Voice</label>
+        <select id="voice">
+          <optgroup label="British">
+            <option value="bf_emma">Emma (British, female; most natural British voice)</option>
+            <option value="bm_george">George (British, male)</option>
+            <option value="bm_fable">Fable (British, male)</option>
+            <option value="bf_isabella">Isabella (British, female)</option>
+            <option value="bm_lewis">Lewis (British, male)</option>
+            <option value="bf_alice">Alice (British, female)</option>
+            <option value="bf_lily">Lily (British, female)</option>
+            <option value="bm_daniel">Daniel (British, male)</option>
+          </optgroup>
+          <optgroup label="American (the most human-sounding voices)">
+            <option value="af_heart">Heart (American, female; most natural overall)</option>
+            <option value="af_bella">Bella (American, female)</option>
+            <option value="af_nicole">Nicole (American, female, soft)</option>
+            <option value="am_fenrir">Fenrir (American, male)</option>
+            <option value="am_michael">Michael (American, male)</option>
+          </optgroup>
+        </select></div>
+      <div><label for="quality">Voice quality</label>
+        <select id="quality">
+          <option value="natural">Natural (best; 330 MB download the first time)</option>
+          <option value="fast">Faster (more robotic; 90 MB download)</option>
+        </select></div>
+      <div><label for="style">Video style</label>
+        <select id="style">
+          <option value="animated">Animated: moving camera, title, captions</option>
+          <option value="plain">Plain slides (quickest to build)</option>
+        </select></div>
+      <div><label for="maxlen">Maximum length (seconds, 60 to 90; videos are never shorter than 60)</label><input id="maxlen" type="number" min="60" max="90" step="5"></div>
+      <div><label for="parallel">Videos to make at the same time</label><select id="parallel"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option></select></div>
+      <div><label for="year">Assessment start year (fills blank dates)</label><input id="year" type="number" min="2000" max="2100"></div>
+      <div><label style="font-weight:400;color:inherit"><input id="auto" type="checkbox" checked>Record the videos straight away when files are added (untick to check scripts first, then press Record all videos)</label>
+        <label style="font-weight:400;color:inherit;margin-top:8px"><input id="stopdecl" type="checkbox" checked>Stop after the employee declaration (leave out the blank signature table)</label></div>
+    </div>
+    <div class="grid">
+      <div><label for="fixes">Pronunciation fixes (one per line: <i>text = how to say it</i>)</label><textarea id="fixes" rows="8"></textarea>
+        <button id="resetfixes" class="small">Reset to defaults</button></div>
+      <div>
+        <label for="words">Acronyms to say as words, not letters (e.g. RIDDOR COSHH)</label><input id="words" placeholder="Leave empty to spell out every acronym">
+        <p class="muted" style="font-size:13px">Acronyms like KES or PPE are read as letters. Numbers of 3 or more digits (999, 001) are read digit by digit; years like 1974 are read normally.</p>
+        <label for="trytext">Try a sentence</label><input id="trytext" value="In an emergency call 999. Wear your PPE, as set out in KES 001 and RIDDOR.">
+        <div id="tryout"></div><button id="tryplay" class="small">Play</button>
+      </div>
+      <div>
+        <label for="closing">Closing line (added to the end of every video)</label><textarea id="closing" rows="3"></textarea>
+      </div>
+    </div>
+  </details>
+
+  <div id="batch" class="card batch" hidden>
+    <div style="flex:1;min-width:260px"><span id="batchmsg"></span><br><progress id="batchprog" max="1" value="0" hidden style="width:100%"></progress></div>
+    <div class="actions" style="margin-top:0"><button id="makeall" class="primary" hidden>Record all videos</button><button id="zipall" class="primary" hidden>Download all (zip)</button></div>
+  </div>
+  <div id="jobs"></div>
+</main>
+<div id="voicebar" hidden><span class="spin"></span><span id="voicemsg">Loading voice…</span><progress id="voiceprog" max="1" value="0"></progress></div>
+<div id="error" hidden></div>
+<dialog id="viewer" onclick="this.close()"><img id="big" alt="Slide preview"></dialog>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

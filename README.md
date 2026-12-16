@@ -1,1 +1,92 @@
-# rams-to-video
+# RAMS to Video
+
+Turn Word risk assessments (RAMS) into short narrated training videos, in the browser.
+Drop in `.docx` files and you get an MP4 for each one: the document as slides, a
+voiceover written from the assessment, cartoon scenes of cleaners doing the job, and
+captions. Documents never leave the computer. Only the voice model (once) and the
+speech engine are downloaded.
+
+## Using it
+
+- **Hosted:** run `npm run build` and put `dist/` on any static host (GitHub Pages,
+  SharePoint, an intranet server).
+- **One file:** `npm run build` also writes `dist-single/index.html`. It works when
+  opened straight from disk, like the old single-file version.
+
+The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 MB on
+*Faster*. After that it is cached in the browser.
+
+## What changed from the single-file version (v21)
+
+**Quicker**
+- The voice is no longer bundled twice. The page is 0.55 MB plus a voice worker that
+  loads in the background (the single file is 2.8 MB, down from 4.9 MB).
+- Every slide's sentences are queued at once, so all voice workers stay busy. Before,
+  each slide waited for the previous one.
+- Spoken sentences are cached. *Listen*, *Make video* and re-recording after a small
+  edit only say the sentences that changed. Speed is rounded to 2.5 % steps so the
+  cache still hits.
+- When a recording runs a few seconds long, it is time-stretched (pitch kept) instead
+  of recorded again from scratch.
+- The plain style encodes only frames that change. A still slide gets one frame every
+  0.5 s instead of 30 a second, so encoding is about 7 times quicker.
+- The voice starts loading as soon as files are dropped, or when the page opens if it
+  was downloaded before.
+- Each voice worker no longer keeps its own copy of the model in page memory.
+
+**Better**
+- 5 videos at a time by default (up to 6). The number of voice workers is capped by
+  the processor cores and the memory.
+- *Natural* voice quality (the full-precision model) is the default. It sounds much less
+  robotic than the 8-bit model. There are also more voices, including the most
+  human-sounding American ones.
+- Pauses after a sentence follow its length, as a person's do.
+- Animated style: cartoon cleaners in tabards on office sites act out what is being
+  said (see below). There is also a moving camera over the document, a title card,
+  captions and a progress bar.
+- A *Stop* button for each video, and the *Stop after declaration* setting is now saved.
+- Fixed: instruction lines such as "DO NOT compress glass" were read as headings
+  ("For DO NOT compress glass, ...").
+
+## Scenes
+
+`src/scenes.js` holds the cartoon scenes and the rules that pick one for each sentence.
+Sentences with no match show the document page. To see every scene animated, run:
+
+```bash
+npm run dev
+```
+
+Then open `http://localhost:5173/tools/scenes.html`.
+
+Current scenes: wet floor, clutter, PPE, chemicals, evacuation, calling 999, sharps,
+lifting, electrical (vacuum cable check), ladders, MEWP / scissor lift, wet extraction,
+compactor, window cleaning, ventilation, hand washing, waste, wiping, reporting,
+training, sign-off.
+
+## Code map
+
+| File | What it does |
+| --- | --- |
+| `src/slides.js` | Renders the .docx and cuts it into 4:3 slides |
+| `src/script.js` | Writes the voiceover from the assessment's structure; audits it |
+| `src/check.js` | Sense-checks each sentence before it is recorded |
+| `src/pronounce.js` | Pronunciation fixes, acronyms, digit-by-digit numbers |
+| `src/tts.js`, `src/tts.worker.js` | Voice worker pool, cache, download progress |
+| `src/stretch.js` | Pitch-preserving time stretch |
+| `src/video.js` | Timeline, fitting to 60–90 s, MP4 encoding (WebCodecs) |
+| `src/animate.js` | Animated style: camera, title, captions, scenes |
+| `src/scenes.js` | Cartoon cleaners and settings |
+| `src/main.js` | The page: settings, jobs, batch runner |
+
+## Development
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # unit tests
+npm run build    # dist/ and dist-single/
+```
+
+Set `window.__TTS_STUB = { generate: async (text, {speed}) => ({ audio, sampling_rate }) }`
+before the page loads to replace the voice in automated tests.
