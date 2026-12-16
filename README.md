@@ -8,9 +8,12 @@ speech engine are downloaded.
 
 ## Using it
 
-- **Hosted:** run `npm run build` and put `dist/` on any static host (GitHub Pages,
-  SharePoint, an intranet server).
-- **One file:** `npm run build` also writes `dist-single/index.html`. It works when
+- **Hosted:** every push to `main` builds the site and publishes it with GitHub Pages
+  (Settings → Pages → Source: *GitHub Actions*), at
+  https://maddieprole-coder.github.io/rams-to-video/. You can also put `dist/` on any
+  static host.
+- **One file:** `npm run build` also writes `dist-single/index.html`. Each Actions run
+  also keeps it as a download named *RAMS-to-Video-single-file*. It works when
   opened straight from disk, like the old single-file version.
 
 The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 MB on
