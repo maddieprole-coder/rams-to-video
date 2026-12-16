@@ -136,12 +136,57 @@ const M = { hip: 250, torso: 205, upper: 110, fore: 108, head: 78 };
  *              or { back: "L"|"R", amt } / { ankle: "L"|"R", amt } for a strain or sprain
  *  hold(ctx, h)  draw props held in the hands (called before the hands are drawn)
  */
+/*
+ * Pose smoothing. A scene is a pure function of t, so poses can jump: a hand
+ * snaps from a box to the hip, a crouch starts at full speed. drawScene first
+ * draws the scene a few times just before and after t with poseFilter set to
+ * "record" (on a canvas that draws nothing), then draws for real in "apply"
+ * mode: each person's hands, crouch, lean, face and walk are averaged over
+ * those moments, so every move eases in and out and starts a little early.
+ */
+let PF = null;
+export function poseFilter(f) {
+  PF = f;
+}
+function poseSlot(look) {
+  if (!PF) return null;
+  const id = look.seed ?? 1;
+  const n = PF.counts.get(id) || 0;
+  PF.counts.set(id, n + 1);
+  const key = id + ":" + n;
+  if (PF.mode === "record") {
+    const rec = {};
+    PF.map.set(key, rec);
+    return { rec };
+  }
+  const got = PF.samples.map((m) => ({ r: m.map.get(key), w: m.w })).filter((g) => g.r);
+  return got.length ? { got } : null;
+}
+// weighted average of one recorded number (missing samples use `now`)
+function avgNum(got, k, now) {
+  let a = 0;
+  let w = 0;
+  for (const g of got) {
+    a += (g.r[k] ?? now) * g.w;
+    w += g.w;
+  }
+  return a / w;
+}
+
 export function person(ctx, o) {
   const { x, y, s = 1, look, t = 0 } = o;
   const seed = (look.seed ?? 1) * 7.31;
   const sit = !!o.sit;
-  const crouch = sit ? 0 : clamp(o.crouch || 0, 0, 1);
+  const slot = poseSlot(look);
+  const rec = slot && slot.rec;
+  const got = slot && slot.got;
+  let crouch = sit ? 0 : clamp(o.crouch || 0, 0, 1);
+  if (rec) rec.crouch = crouch;
+  if (got && !sit) crouch = clamp(avgNum(got, "crouch", crouch), 0, 1);
   const walking = o.walk != null;
+  if (rec) rec.walk = walking ? 1 : 0;
+  // how far into walking: legs and arms ease between standing and striding
+  const wa = got && walking ? Math.max(0.25, avgNum(got, "walk", 1)) : 1;
   const breathe = Math.sin(t * TAU * 0.27 + seed);
   // Walk cycle (phase 0..1 per two steps). Each foot is planted for 60% of
   // the cycle and slides back under the body at exactly the walking speed (so
@@ -153,13 +198,13 @@ export function person(ctx, o) {
   const footWalk = (sd) => {
     const p = legPhase(sd);
     const half = STEP * 0.3; // foot runs from +half to -half while planted
-    if (p < 0.6) return { x: dir * (half - (p / 0.6) * 2 * half), lift: 0, swing: 0 };
+    if (p < 0.6) return { x: wa * dir * (half - (p / 0.6) * 2 * half), lift: 0, swing: 0 };
     const u = (p - 0.6) / 0.4;
     const e = u * u * (3 - 2 * u);
-    return { x: dir * (-half + e * 2 * half), lift: Math.sin(u * Math.PI) * 34, swing: Math.sin(u * Math.PI) };
+    return { x: wa * dir * (-half + e * 2 * half), lift: wa * Math.sin(u * Math.PI) * 34, swing: wa * Math.sin(u * Math.PI) };
   };
-  const bob = walking ? 7 * Math.cos(o.walk * TAU * 2) - 2 : 0;
-  const sway = walking ? 6 * Math.sin(o.walk * TAU) : 0; // weight over the planted foot
+  const bob = walking ? wa * (7 * Math.cos(o.walk * TAU * 2) - 2) : 0;
+  const sway = walking ? wa * 6 * Math.sin(o.walk * TAU) : 0; // weight over the planted foot
 
   // world <-> local
   const toLocal = (p) => [(p[0] - x) / s, (p[1] - y) / s];
@@ -180,6 +225,8 @@ export function person(ctx, o) {
     eye = [dx / d, dy / d];
     if (o.face == null) face = clamp(dx / 700, -0.55, 0.55);
   } else eye = [face * 0.6, 0.05];
+  if (rec) rec.face = face;
+  if (got) face = avgNum(got, "face", face);
   // a little life: the head drifts and tilts
   const tilt = (o.tilt || 0) + 0.035 * Math.sin(t * TAU * 0.19 + seed) + (o.talk ? 0.025 * Math.sin(t * TAU * 1.1 + seed) : 0);
 
@@ -231,7 +278,10 @@ export function person(ctx, o) {
   }
 
   // ---- upper body, leaning about the hips ----
-  const lean = clamp(o.lean || 0, -1, 1) * 0.16;
+  let leanIn = clamp(o.lean || 0, -1, 1);
+  if (rec) rec.lean = leanIn;
+  if (got) leanIn = avgNum(got, "lean", leanIn);
+  const lean = leanIn * 0.16;
   ctx.save();
   ctx.translate(0, hipY + 30);
   ctx.rotate(lean);
@@ -256,7 +306,7 @@ export function person(ctx, o) {
   };
   const idle = (k) => [3 * Math.sin(t * TAU * 0.33 + seed + k), 4 * Math.sin(t * TAU * 0.41 + seed * 2 + k)];
   // arms swing opposite the legs: the arm on the side of the back foot comes forward
-  const swingArm = (sd) => (walking ? -Math.sin((o.walk + (sd > 0 ? 0.5 : 0)) * TAU + 0.6) : 0);
+  const swingArm = (sd) => (walking ? -wa * Math.sin((o.walk + (sd > 0 ? 0.5 : 0)) * TAU + 0.6) : 0);
   const rest = (sd) => {
     const i = idle(sd);
     const sw = swingArm(sd);
@@ -266,10 +316,24 @@ export function person(ctx, o) {
   const target = (p, sd) => {
     if (typeof p === "function") p = p(anchors);
     if (typeof p === "string") p = anchors[p];
-    if (!p) return rest(sd);
-    const L = toLocal(p);
+    const L = p ? toLocal(p) : null;
+    const k = sd < 0 ? "hl" : "hr";
+    if (rec) rec[k] = L;
     const i = idle(sd + 3);
-    return [L[0] + i[0] * 0.4, L[1] + i[1] * 0.4];
+    const here = L ? [L[0] + i[0] * 0.4, L[1] + i[1] * 0.4] : rest(sd);
+    if (!got) return here;
+    // ease between where the hand was and where it is going (a hand at rest
+    // counts as the rest pose now, so the arm swings down and back up smoothly)
+    let ax = 0;
+    let ay = 0;
+    let w = 0;
+    for (const g of got) {
+      const q = g.r[k] === undefined ? here : g.r[k] ? [g.r[k][0] + i[0] * 0.4, g.r[k][1] + i[1] * 0.4] : rest(sd);
+      ax += q[0] * g.w;
+      ay += q[1] * g.w;
+      w += g.w;
+    }
+    return [ax / w, ay / w];
   };
   const tl = target(o.handL, -1);
   const tr = target(o.handR, 1);

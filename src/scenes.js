@@ -9,7 +9,7 @@
 // drawScene(ctx, name, t, variant) draws it at t seconds into the scene.
 // Everything is drawn for a 1920 x 1440 frame and is a pure function of t.
 
-import { person, walkAt, paint, shade, limb } from "./rig.js";
+import { person, walkAt, paint, shade, limb, poseFilter } from "./rig.js";
 import * as P from "./props.js";
 import { planScene, drawPlan } from "./compose.js";
 
@@ -40,7 +40,7 @@ const RULES = [
   ["chemical", /\b(chemicals?|COSHH|disinfect\w*|dilut\w*|bleach|substances?|data sheets?|products?|odou?r)\b/i],
   ["electric", /\b(electr\w*|plugs?|sockets?|PAT|RCD|power|wires?|shock|frayed|damaged (cables?|leads?|flex\w*))\b/i],
   ["lifting", /\b(lift\w*|manual handling|carry\w*|heavy|loads?|mechanical aids?|trolleys?|awkward)\b/i],
-  ["wetfloor", /\b(wet floors?|wet surfaces?|slip\w*|spill\w*|mop\w*|warning signs?|signage|signs?)\b/i],
+  ["wetfloor", /\b(wet floors?|wet surfaces?|slip\w*|spill\w*|mop\w*|warning signs?|signage|signs?(?! (?:the|off|here|below|out)\b))\b/i],
   ["clutter", /\b(trip\w*|clutter\w*|walkways?|housekeeping|obstruct\w*|tidy|trailing|cables?|hoses?|leads?)\b/i],
   ["injury", /\b(injur\w*|fractures?|trauma|hernias?|fatal|consequences?|harm|musculoskeletal|strains?|sprains?|back pain)\b/i],
   ["handwash", /\bwash\w* (and dry )?(your )?hands\b|hand hygiene|welfare/i],
@@ -870,9 +870,9 @@ const SCENES = {
       const T = 6.6;
       const n = Math.floor(t / T);
       const u = t % T;
-      P.trolley(ctx, 1380, F);
-      const onTrolley = Math.min(2, n + (u > 4.5 ? 1 : 0));
-      for (let i = 0; i < onTrolley; i++) P.cardboardBox(ctx, 1400, F - 34 - i * 140, 180, 140);
+      P.trolley(ctx, 1420, F, true);
+      const onTrolley = Math.min(3, n + (u > 4.5 ? 1 : 0));
+      for (let i = 0; i < onTrolley; i++) P.cardboardBox(ctx, 1380, F - 34 - i * 140, 180, 140);
       // a delivery waiting on the floor: the next box sits in front of where the cleaner squats
       const left = Math.max(0, 3 - n);
       for (let i = 1; i < left; i++) P.cardboardBox(ctx, 640 - 230 * i, F + 6);
@@ -881,14 +881,14 @@ const SCENES = {
       let x = 640;
       let walking = null;
       let face;
-      if (u > 2.4 && u < 4.0) (x = Math.min(1150, 640 + walkOut.x)), (walking = x < 1150 ? walkOut.walk : null), (face = 0.55);
-      else if (u >= 4.0 && u < 4.9) x = 1150;
-      else if (u >= 4.9) (x = Math.max(640, 1150 - walkBack.x)), (walking = x > 640 ? walkBack.walk : null), (face = -0.55);
+      if (u > 2.4 && u < 4.0) (x = Math.min(1200, 640 + walkOut.x)), (walking = x < 1200 ? walkOut.walk : null), (face = 0.55);
+      else if (u >= 4.0 && u < 4.9) x = 1200;
+      else if (u >= 4.9) (x = Math.max(640, 1200 - walkBack.x)), (walking = x > 640 ? walkBack.walk : null), (face = -0.55);
       const crouch = Math.max(span(u, 0.5, 1.2) * (1 - span(u, 1.4, 2.3)), span(u, 4.0, 4.5) * (1 - span(u, 4.6, 4.9)) * 0.6);
       const carrying = left > 0 && u > 1.2 && u < 4.6;
       const startY = F + 6;
-      const by = u < 2.3 ? lerp(startY, 1060, span(u, 1.4, 2.3)) : u < 4.0 ? 1060 : lerp(1060, F - 34 - Math.min(1, onTrolley - 1) * 140, span(u, 4.0, 4.5));
-      const bx = u < 4.0 ? x : lerp(x, 1400, span(u, 4.0, 4.5));
+      const by = u < 2.3 ? lerp(startY, 1060, span(u, 1.4, 2.3)) : u < 4.0 ? 1060 : lerp(1060, F - 34 - Math.min(2, n) * 140, span(u, 4.0, 4.5));
+      const bx = u < 4.0 ? x : lerp(x, 1380, span(u, 4.0, 4.5));
       person(ctx, {
         x,
         y: F,
@@ -897,6 +897,7 @@ const SCENES = {
         walk: walking,
         face,
         crouch,
+        lean: span(u, 3.9, 4.3) * (1 - span(u, 4.5, 4.9)) * 0.6,
         lookAt: u < 1.4 ? [640, 1100] : u < 4.6 ? [1380, 1000] : [640, 1000],
         handL: carrying ? [bx - 84, by - 60] : u < 1.3 && u > 0.5 ? lerp([x - 100, 1010], [x - 94, startY - 60], span(u, 0.5, 1.1)) : null,
         handR: carrying ? [bx + 84, by - 60] : u < 1.3 && u > 0.5 ? lerp([x + 100, 1010], [x + 94, startY - 60], span(u, 0.5, 1.1)) : null,
@@ -1710,6 +1711,51 @@ export function drawScene(ctx, name, t, variant) {
   ctx.scale(z, z);
   ctx.translate(-W / 2, -H * 0.97);
   ctx.drawImage(background(bg), 0, 0);
-  sc.draw(ctx, t, variant);
+  // record the poses just before and after t, then draw with them averaged
+  const samples = [];
+  for (let k = 0; k < SMOOTH.length; k++) {
+    if (SMOOTH[k][0] === 0) continue;
+    const tt = t + SMOOTH[k][0];
+    if (tt < 0) continue;
+    const map = new Map();
+    poseFilter({ mode: "record", map, counts: new Map() });
+    try {
+      sc.draw(BLANK, tt, variant);
+    } catch {
+      /* a sample that fails is left out */
+    }
+    samples.push({ map, w: SMOOTH[k][1] });
+  }
+  const now = new Map();
+  poseFilter({ mode: "record", map: now, counts: new Map() });
+  try {
+    sc.draw(BLANK, t, variant);
+  } catch {
+    /* ignore */
+  }
+  samples.push({ map: now, w: 5 });
+  poseFilter({ mode: "apply", samples, counts: new Map() });
+  try {
+    sc.draw(ctx, t, variant);
+  } finally {
+    poseFilter(null);
+  }
   ctx.restore();
 }
+
+// [time offset, weight]: a soft bell over 0.3 s
+const SMOOTH = [[-0.16, 1], [-0.08, 3], [0, 5], [0.08, 3], [0.16, 1]];
+// a canvas that draws nothing, for recording poses
+const NOOP = () => {};
+const GRAD = { addColorStop: NOOP };
+const BLANK = new Proxy(
+  {},
+  {
+    get(_, k) {
+      if (k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern") return () => GRAD;
+      if (k === "measureText") return () => ({ width: 0 });
+      return NOOP;
+    },
+    set: () => true,
+  }
+);

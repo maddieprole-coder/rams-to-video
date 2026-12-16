@@ -37,7 +37,10 @@ test("scenes match cleaning-site sentences", () => {
     "Blocked or inaccessible fire exits: keep fire exits and routes clear at all times.": "evacuate",
     "You should watch out for any build-up of materials that could start a fire.": "buildup",
     "Musculoskeletal strain: use extendable tools to reduce reaching.": "window",
-    "This video takes you through the risk assessment for fire prevention.": null,
+    "This video walks you through the risk assessment for fire prevention: what can go wrong on the job, and exactly how to stop it.": null,
+    "There are five main things that could go wrong.": null,
+    "Let's take them one at a time.": null,
+    "Take care, and look out for each other.": null,
     "The assessment identifies five main risks.": null,
   };
   for (const [text, want] of Object.entries(cases)) assert.equal(pickScene(text), want, text);

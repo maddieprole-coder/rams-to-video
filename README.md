@@ -65,6 +65,15 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
   running water), a cut (pressure, then a plaster), a chemical rash (rinsed, then
   gloves), a swollen ankle (a cold pack) or a strained back (a glow where it hurts,
   a hand pressed to it). The injury scene shows the one the line is about.
+- Smooth movement: each frame, every person's pose (hands, crouch, lean, face,
+  walk) is averaged over the 0.3 s around it, so moves ease in and out instead of
+  snapping, and walking eases into standing.
+- Things are carried the way people carry them: the cleaner steps up to a box or
+  bin, squats, lifts it close in front with a hand on each side and sets it down,
+  so arms never reach through it. The trolley is loaded from the open end.
+- The voiceover talks to the viewer: "There are five main things that could go
+  wrong. Let's take them one at a time." "First up is the biggest risk on this
+  job…" "Watch out for…" "The fix: …" "Before you start, put on your PPE…"
 - Hands have four fingers and a thumb; holding something, the fingers curl round it.
 - Every cable on screen runs to a wall socket (or, when the job says to unplug,
   to a plug lying on the floor): nothing has a loose end.

@@ -114,7 +114,7 @@ export function writeScript(e, r = 135, n = DEFAULT_CLOSING, i = 0) {
     S = yA => Math.max(0, H(yA)),
     U = clean(d).replace(/_/g, " ").replace(/\s+no dates$/i, "");
   if (U) {
-    let yA = M(0, 0, `This video takes you through the risk assessment for ${midSentence(U)}: how to do the job safely, the hazards involved, and how they are controlled.`, `This video covers the risk assessment for ${midSentence(U)}.`);
+    let yA = M(0, 0, `This video walks you through the risk assessment for ${midSentence(U)}: what can go wrong on the job, and exactly how to stop it.`, `This video shows you how to stay safe on ${midSentence(U)}.`);
     yA && (yA.intro = !0);
   }
   let L = b.method || [],
@@ -216,7 +216,7 @@ export function writeScript(e, r = 135, n = DEFAULT_CLOSING, i = 0) {
       vA || T(sA);
     });
   }
-  b.training?.length && M(S("training"), 3, `Everyone doing this work must have completed ${joinAnd(b.training.map(midSentence))}.`);
+  b.training?.length && M(S("training"), 3, `Before you start, you must have completed ${joinAnd(b.training.map(midSentence))}.`);
   let y = b.emergency || [];
   [...y].sort((yA, NA) => /\b999\b/.test(NA) - /\b999\b/.test(yA) || /fire|evacuat|assembly/i.test(NA) - /fire|evacuat|assembly/i.test(yA)).forEach((yA, NA) => {
     let QA = NA === 0 ? "In an emergency, " : "",
@@ -230,7 +230,7 @@ export function writeScript(e, r = 135, n = DEFAULT_CLOSING, i = 0) {
   });
   let f = (b.ppe || []).filter(yA => /[☒✓✔]/.test(yA)).map(yA => clean(yA.replace(/[☒☐✓✔]/g, ""))),
     G = (b.ppe || []).filter(yA => /[☐]/.test(yA)).map(yA => clean(yA.replace(/[☒☐✓✔]/g, ""))).filter(Boolean);
-  !f.length && G.length && H("ppe") >= 0 && M(S("ppe"), 3, `The PPE section lists ${joinAnd(G.slice(0, 5).map(midSentence))}${G.length > 5 ? " and more" : ""}, but none is marked as required for this task, so follow the site's own PPE rules.`, "No specific PPE is marked for this task, so follow the site's own PPE rules."), f.length && M(S("ppe"), 1, `The PPE required for this task is ${joinAnd(f.map(midSentence))}.`, `Required PPE: ${joinAnd(f.map(midSentence))}.`), g.forEach((yA, NA) => {
+  !f.length && G.length && H("ppe") >= 0 && M(S("ppe"), 3, `The PPE section lists ${joinAnd(G.slice(0, 5).map(midSentence))}${G.length > 5 ? " and more" : ""}, but none is marked as required for this task, so follow the site's own PPE rules.`, "No specific PPE is marked for this task, so follow the site's own PPE rules."), f.length && M(S("ppe"), 1, `Before you start, put on your PPE: ${joinAnd(f.map(midSentence))}.`, `Required PPE: ${joinAnd(f.map(midSentence))}.`), g.forEach((yA, NA) => {
     let QA = l.risks.filter(uA => uA.slide === NA);
     if (QA.length) {
       let uA = QA.filter(dA => (dA.nums || [])[2] >= 15).length,
@@ -238,7 +238,7 @@ export function writeScript(e, r = 135, n = DEFAULT_CLOSING, i = 0) {
         W = l.risks.length,
         DA = [...new Set(l.risks.map(dA => (dA.nums || [])[5]).filter(Boolean).map(riskBand))],
         vA = DA.length === 1 && l.risks.every(dA => (dA.nums || [])[5]) ? `${uA ? ", and all" : ", all"} reduced to ${DA[0]} once controls are in place` : "";
-      M(NA, 1, HA ? `The assessment identifies ${numberWord(W)} main risks, and how each one is controlled.` : `The assessment continues with ${QA.length === 1 ? "one more hazard" : `${QA.length} more hazards`}.`, HA ? `The assessment identifies ${numberWord(W)} main risks.` : "The assessment continues with the remaining hazards.");
+      M(NA, 1, HA ? `There are ${numberWord(W)} main things that could go wrong. Let's take them one at a time.` : `There ${QA.length === 1 ? "is one more hazard" : `are ${QA.length} more hazards`} to know about.`, HA ? `There are ${numberWord(W)} main risks to know about.` : "Here are the remaining hazards.");
     }
   });
   let Z = l.risks.map(yA => (yA.nums || [])[5]),
@@ -265,12 +265,13 @@ export function writeScript(e, r = 135, n = DEFAULT_CLOSING, i = 0) {
       Ie = (GA, gA, FA = "") => {
         let VA = Be(gA),
           ce = re(GA);
-        return NA === 0 ? `The first is ${$}${VA ? `, ${VA}` : ""}.${FA} ${ce ? `To control this, ${ce}.` : ""}`.trim() : NA === Y - 1 && Y > 1 ? `Lastly, ${$}${VA ? ` ${ne} ${VA}` : ""}${ce ? `; to control it, ${ce}` : ""}.${FA}` : [() => `${capitalise($)}${VA ? ` ${ne} ${VA}` : ""}${ce ? `, so ${ce}` : ""}.${FA}`, () => `Next is ${$}${VA ? `, ${VA}` : ""}.${FA}${ce ? ` To manage this, ${ce}.` : ""}`, () => `${capitalise($)}${VA ? ` ${ne} also ${VA}` : ""}${ce ? `, and the control is to ${ce}` : ""}.${FA}`][(NA - 1) % 3]();
+        // spoken to the viewer, with a different way in for each hazard
+        return NA === 0 ? `First, ${$}${VA ? `, ${VA}` : ""}.${FA} ${ce ? `To stay safe, ${ce}.` : ""}`.trim() : NA === Y - 1 && Y > 1 ? `And finally, ${$}${VA ? ` ${ne} ${VA}` : ""}.${FA}${ce ? ` The fix: ${ce}.` : ""}` : [() => `Next up, ${$}${VA ? ` ${ne} ${VA}` : ""}.${FA}${ce ? ` The fix: ${ce}.` : ""}`, () => `Watch out for ${$}${VA ? `, ${VA}` : ""}.${FA}${ce ? ` To stay safe, ${ce}.` : ""}`, () => `Then there's ${$}${VA ? `, ${VA}` : ""}.${FA}${ce ? ` Here's what to do: ${ce}.` : ""}`][(NA - 1) % 3]();
       };
     if (BA) {
       let GA = k ? midSentence(plainEnglish(k)).replace(/\b([A-Za-z])\.\s+(?=[a-z])/g, "$1 ").split(/\s+from\s+/)[0].replace(/[.,]$/, "") : "",
-        VA = `${l.risks.filter(Ee => riskScore(Ee) === riskScore(B)).length > 1 ? NA === 0 ? `The first is ${$}, one of the highest-rated risks` : `${capitalise($)} is one of the highest-rated risks` : NA === 0 ? `The first and most serious risk is ${$}` : `The most serious risk is ${$}`}${GA ? `, which could cause ${GA}` : ""}.`,
-        ce = Ee => Ee.length ? ` To control this, ${re(Ee)}.` : "",
+        VA = `${l.risks.filter(Ee => riskScore(Ee) === riskScore(B)).length > 1 ? NA === 0 ? `First up is ${$}, one of the biggest risks on this job` : `${capitalise($)} is one of the biggest risks on this job` : NA === 0 ? `First up is the biggest risk on this job: ${$}` : `Now for the biggest risk on this job: ${$}`}.${GA ? ` Get it wrong, and it could cause ${GA}.` : ""}`,
+        ce = Ee => Ee.length ? ` To stay safe, ${re(Ee)}.` : "",
         fe = M(yA.slide, 0, VA + ce(aA), VA + ce(aA.slice(0, 3)), VA + ce(aA.slice(0, 2)));
       fe && (fe.keep = !0);
       return;
@@ -279,7 +280,7 @@ export function writeScript(e, r = 135, n = DEFAULT_CLOSING, i = 0) {
     iA && (iA.group = "hazard");
   });
   let P = (b.harm || []).filter(yA => !(k && yA === k && l.risks.length > 1));
-  P.length && M(S("harm"), 2, `If these controls are not followed, the potential harm ${k ? "also " : ""}includes ${joinAnd(P.map(yA => midSentence(yA).replace(/^potential /, "")))}.`, `If these controls are not followed, the consequences could ${k ? "also " : ""}include ${joinAnd(take(P, 2).map(yA => midSentence(yA).replace(/^potential /, "")))}.`), b.monitoring?.length && M(S("monitoring"), 3, "The Site Manager or Supervisor monitors compliance, checking that you are trained, inducted and working safely. All near misses must be reported to them.", "Your supervisor will monitor this work, and any near misses must be reported to them.");
+  P.length && M(S("harm"), 2, `Why does it matter? Ignore these controls, and the harm could ${k ? "also " : ""}include ${joinAnd(P.map(yA => midSentence(yA).replace(/^potential /, "")))}.`, `Ignore these controls, and the harm could ${k ? "also " : ""}include ${joinAnd(take(P, 2).map(yA => midSentence(yA).replace(/^potential /, "")))}.`), b.monitoring?.length && M(S("monitoring"), 3, "Your supervisor will check in on this work, to make sure everyone is trained and working safely. If something nearly goes wrong, tell them: near misses help stop real accidents.", "Your supervisor will check in on this work. If something nearly goes wrong, tell them.");
   let R = (b.environment || []).map(yA => {
     let NA = yA.match(/^([A-Za-z ]{3,20}):\s*(.*)$/),
       QA = NA ? NA[2] : yA,
@@ -295,7 +296,7 @@ export function writeScript(e, r = 135, n = DEFAULT_CLOSING, i = 0) {
     oA = (e.text.match(/Authori[sz]ed Sign Off \(([^)]+)\)/i) || [])[1] || (e.text.match(/Authori[sz]ation Sign Off\s+([^\n]+?)\s+Signature/i) || [])[1],
     CA = fA("name of assessor") || l.assessor,
     EA = fA("review date");
-  H("signoff") >= 0 && M(S("signoff"), 1, EA && /\d/.test(EA) ? `This assessment is due for review in ${EA}, or sooner if the site, the task or the people involved change.` : "This assessment is reviewed regularly, and sooner if anything changes.", EA && /\d/.test(EA) ? `The assessment is due for review in ${EA}, or sooner if anything changes.` : null), H("declaration") >= 0 && M(S("declaration"), 1, "Finally, the employee declaration confirms that you understand these controls and your own responsibilities.", "Finally, the employee declaration confirms that you understand your responsibilities."), g.forEach((yA, NA) => {
+  H("signoff") >= 0 && M(S("signoff"), 1, EA && /\d/.test(EA) ? `This assessment is due for review in ${EA}, or sooner if the site, the task or the people involved change.` : "This assessment is reviewed regularly, and sooner if anything changes.", EA && /\d/.test(EA) ? `The assessment is due for review in ${EA}, or sooner if anything changes.` : null), H("declaration") >= 0 && (M(S("declaration"), 1, "Last of all, you sign the employee declaration to confirm you understand these controls and your part in them.", "Last of all, you sign the declaration to confirm you understand your responsibilities."), M(S("declaration"), 3, "Take care, and look out for each other.")), g.forEach((yA, NA) => {
     Q[NA].some(QA => !QA.intro) || M(NA, 1, ...describeSlide(e.slideText?.[NA] || ""));
   });
   let RA = g.length - 1;

@@ -437,11 +437,12 @@ export function cardboardBox(ctx, x, y, w = 190, h = 140) {
 }
 
 /** Flat platform trolley (a mechanical aid). handle on the left. */
-export function trolley(ctx, x, y) {
+export function trolley(ctx, x, y, handleRight = false) {
+  const h = handleRight ? -1 : 1; // the handle is at the far end from whoever loads it
   shadow(ctx, x, y, 300);
   paint(ctx, "#2f6fd6", () => ctx.roundRect(x - 140, y - 60, 280, 26, 6));
-  limb(ctx, [[x - 134, y - 50], [x - 150, y - 290]], 12, "#5d6673");
-  limb(ctx, [[x - 170, y - 290], [x - 130, y - 290]], 12, "#5d6673");
+  limb(ctx, [[x - h * 134, y - 50], [x - h * 150, y - 290]], 12, "#5d6673");
+  limb(ctx, [[x - h * 170, y - 290], [x - h * 130, y - 290]], 12, "#5d6673");
   for (const dx of [-110, 110]) paint(ctx, "#2b2f3a", () => ctx.arc(x + dx, y - 16, 18, 0, TAU), 3);
 }
 

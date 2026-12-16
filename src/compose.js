@@ -304,32 +304,37 @@ export function drawPlan(ctx, t, plan, v, kit) {
     }
 
     case "clear": {
-      explainAfter = walkDur + 4.2;
-      // it's in the way: squat, lift, and put it by the wall out of the walkway
-      const lift = span(u, 0.5, 1.0);
+      explainAfter = walkDur + 5.0;
+      // it's in the way: step up to it, squat, lift it close in front, carry it
+      // to the wall out of the walkway, set it down, then step aside
       const moveTo = mx + side * 520;
-      const carryX = u < 1.2 ? mx : lerp(mx, moveTo, span(u, 1.2, 2.6));
-      const carried = u > 0.6 && u < 2.8;
-      const placed = u >= 2.8;
+      const lift = span(u, 1.0, 1.5);
+      const carryX = u < 1.6 ? mx : lerp(mx, moveTo, span(u, 1.6, 3.4));
+      const carried = u > 0.95 && u < 3.7;
+      const placed = u >= 3.7;
       if (!carried && !placed) equipment(ctx, plan.main, mx, 1);
       if (placed) equipment(ctx, plan.main, moveTo, 1);
-      const px = u < 1.2 ? x : carryX + side * 230;
+      const restX = moveTo - side * 230;
+      const px = u < 0 ? x : u < 0.8 ? lerp(stop, mx, span(u, 0, 0.8)) : u < 3.9 ? carryX : lerp(moveTo, restX, span(u, 3.9, 4.6));
+      const stepping = (u > 0 && u < 0.8) || (u > 1.6 && u < 3.4) || (u > 3.9 && u < 4.6);
+      const dirNow = u > 1.6 && u < 3.4 ? side : -side;
+      const bottom = lerp(F + 6, 1070, lift) + (u > 3.2 ? lerp(0, F + 6 - 1070, span(u, 3.3, 3.7)) : 0);
       person(ctx, {
         ...base,
-        x: u < 0 ? x : px,
-        walk: walking ? w.walk : u > 1.2 && u < 2.6 ? walkAt(u - 1.2, { x0: 0, speed: 380 }).walk : null,
-        walkDir: u > 1.2 ? side : -side,
-        face: walking ? -side * 0.5 : u > 1.2 && u < 2.6 ? side * 0.5 : undefined,
-        crouch: Math.max(span(u, 0, 0.5) * (1 - span(u, 0.7, 1.2)), span(u, 2.4, 2.7) * (1 - span(u, 2.9, 3.2))) * 0.8,
-        lookAt: [carryX, F - 100],
-        handL: carried ? [carryX - 84, lerp(F - 60, 1000, lift) ] : null,
-        handR: carried ? [carryX + 84, lerp(F - 60, 1000, lift)] : null,
+        x: px,
+        walk: walking ? w.walk : stepping ? u * 1.2 : null, // about 290 px/s, one cycle per 240 px
+        walkDir: walking ? -side : dirNow,
+        face: walking ? -side * 0.5 : stepping ? dirNow * 0.45 : undefined,
+        crouch: Math.max(span(u, 0.7, 1.0) * (1 - span(u, 1.2, 1.6)), span(u, 3.2, 3.5) * (1 - span(u, 3.7, 4.0))) * 0.8,
+        lookAt: u < 3.9 ? [carryX, F - 100] : lookAtMain,
+        handL: carried ? [carryX - 84, bottom - 66] : null,
+        handR: carried ? [carryX + 84, bottom - 66] : null,
         grip: carried,
-        hold: (c) => carried && equipment(c, plan.main, carryX, 0.9, false, lerp(F + 6, 1060, lift)),
+        hold: (c) => carried && equipment(c, plan.main, carryX, 0.9, false, bottom),
       });
-      P.hazardBadge(ctx, mx, badgeY, P.pop(t, 0.6) * (1 - span(u, 0.5, 0.8)));
-      P.tick(ctx, mx, badgeY, P.pop(u, 3.0));
-      if (plan.other === "public" && u > 3.2) passer(ctx, u - 3.2, kit, side);
+      P.hazardBadge(ctx, mx, badgeY, P.pop(t, 0.6) * (1 - span(u, 0.8, 1.1)));
+      P.tick(ctx, moveTo, badgeY, P.pop(u, 3.8));
+      if (plan.other === "public" && u > 4.2) passer(ctx, u - 4.2, kit, side);
       return;
     }
 
