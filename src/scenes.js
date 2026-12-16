@@ -639,9 +639,10 @@ const SCENES = {
   phone: {
     bg: "office",
     draw(ctx, t, v) {
-      worker(ctx, 900, 1260, 1, v.look, { armF: [2.6, 1.9], armB: [0.2, 0.3] }, t, {
+      // phone held to the ear with the far hand, so the face stays clear
+      worker(ctx, 900, 1260, 1, v.look, { armB: [3.0, 2.12], armF: [0.35 + wave(t, 0.7) * 0.1, 0.9] }, t, {
         talk: true,
-        hand: (c, x, y) => shape(c, "#2b2b30", () => rr(c, x - 10, y - 70, 40, 90, 10), 5),
+        backHand: (c, x, y) => shape(c, "#2b2b30", () => rr(c, x + 4, y - 74, 34, 84, 10), 5),
       });
       bubble(ctx, 1280, 560, "999", pop(t, 0.4), 260);
     },

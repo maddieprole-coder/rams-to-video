@@ -22,6 +22,12 @@ const FADE_IN = 0.6;
 const FADE_OUT = 0.5;
 const STILL_STEP = 0.5; // seconds between repeated frames of a still slide
 const KEY_EVERY = 5; // seconds between keyframes (for seeking)
+// H.264 quantizer (lower = sharper, bigger). Still slides are cheap, so they
+// get near-lossless text. Animation changes every frame, so it needs more
+// compression to keep files a sensible size.
+const QUALITY_STILL = 20;
+const QUALITY_ANIMATED = 28;
+const ANIMATED_BITRATE = Number(globalThis.__RAMS_BITRATE) || 3.5e6;
 
 /** Where each slide starts, and the total length, given each clip's length in seconds. */
 export function timeline(seconds, pause = PAUSE) {
@@ -176,14 +182,14 @@ export async function makeVideo(slides, clips, onProgress, { pause = PAUSE, cap 
       : plainScene(images, starts, total);
     const codecs = await pickCodecs();
     return codecs
-      ? await encodeFast(scene, starts, total, audio, codecs, onProgress)
+      ? await encodeFast(scene, starts, total, audio, codecs, onProgress, animate ? QUALITY_ANIMATED : QUALITY_STILL)
       : await recordRealTime(scene, total, audio, onProgress);
   } finally {
     images.forEach((i) => i.close());
   }
 }
 
-async function encodeFast(scene, starts, total, audio, codecs, onProgress) {
+async function encodeFast(scene, starts, total, audio, codecs, onProgress, q = QUALITY_STILL) {
   const canvas = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(W, H) : Object.assign(document.createElement("canvas"), { width: W, height: H });
   const ctx = canvas.getContext("2d");
   const muxer = new Muxer({
@@ -195,11 +201,21 @@ async function encodeFast(scene, starts, total, audio, codecs, onProgress) {
   let failure = null;
   const video = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => (failure = e) });
   const base = { codec: "avc1.640032", width: W, height: H, framerate: FPS, latencyMode: "quality", avc: { format: "avc" } };
+  // Still slides: near-lossless quantizer where supported (few frames, so files stay small).
+  // Animation: a set bitrate, so an 85-second video is about 40 MB on every computer.
   let quantizer = false;
-  try {
-    quantizer = (await VideoEncoder.isConfigSupported({ ...base, bitrateMode: "quantizer" })).supported;
-  } catch {}
-  video.configure(quantizer ? { ...base, bitrateMode: "quantizer" } : { ...base, bitrate: 2e7, bitrateMode: "constant" });
+  if (q === QUALITY_STILL) {
+    try {
+      quantizer = (await VideoEncoder.isConfigSupported({ ...base, bitrateMode: "quantizer" })).supported;
+    } catch {}
+  }
+  video.configure(
+    quantizer
+      ? { ...base, bitrateMode: "quantizer" }
+      : q === QUALITY_STILL
+        ? { ...base, bitrate: 2e7, bitrateMode: "constant" }
+        : { ...base, bitrate: ANIMATED_BITRATE, bitrateMode: "variable" },
+  );
 
   const sound = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => (failure = e) });
   sound.configure({ codec: codecs.audio, sampleRate: SAMPLE_RATE, numberOfChannels: 1, bitrate: 128e3 });
@@ -237,7 +253,7 @@ async function encodeFast(scene, starts, total, audio, codecs, onProgress) {
     scene.draw(ctx, t);
     const frame = new VideoFrame(canvas, { timestamp: Math.round((f * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
     const keyFrame = f === 0 || keyDue;
-    video.encode(frame, quantizer ? { keyFrame, avc: { quantizer: 20 } } : { keyFrame });
+    video.encode(frame, quantizer ? { keyFrame, avc: { quantizer: q } } : { keyFrame });
     frame.close();
     lastSent = f;
     lastLook = look;
