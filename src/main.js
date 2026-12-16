@@ -30,6 +30,19 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+const DOC_ICON =
+  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
+function docIcon() {
+  const span = el("span", { class: "docico" });
+  span.innerHTML = DOC_ICON;
+  return span;
+}
+function setPill(job, kind, text) {
+  if (!job.pill) return;
+  job.pill.className = "pill" + (kind ? " " + kind : "");
+  job.pill.textContent = text;
+}
+
 const store = {
   get(k, fallback) {
     try {
@@ -113,7 +126,7 @@ $("#tryplay").addEventListener("click", async () => {
     showError(err);
   } finally {
     btn.disabled = false;
-    btn.textContent = "Play";
+    btn.textContent = "▶ Play";
   }
 });
 
@@ -199,7 +212,17 @@ async function addFiles(fileList) {
     n++;
     $("#batchmsg").textContent = `Reading document ${n} of ${files.length}: ${file.name}`;
     await new Promise((r) => setTimeout(r, 30));
-    const card = el("div", { class: "card job" }, el("h3", {}, file.name.replace(/\.docx$/i, "")), el("p", { class: "muted" }, "Reading document…"));
+    const card = el(
+      "div",
+      { class: "card job" },
+      el(
+        "div",
+        { class: "jobhead" },
+        docIcon(),
+        el("div", { class: "jobtitle" }, el("h3", {}, file.name.replace(/\.docx$/i, "")), el("p", { class: "muted", style: "margin:2px 0 0" }, "Reading document…")),
+        el("span", { class: "spin" }),
+      ),
+    );
     $("#jobs").append(card);
     try {
       const s = settings();
@@ -211,6 +234,7 @@ async function addFiles(fileList) {
       if ($("#auto").checked) recordAll();
     } catch (err) {
       card.querySelector("p").textContent = "Could not read this document: " + (err.message || err);
+      card.querySelector(".spin")?.replaceWith(el("span", { class: "pill bad" }, "Could not read"));
     }
   }
   updateBatch();
@@ -262,7 +286,7 @@ function slideFlag(notes) {
 function renderJob(job) {
   const { doc, card } = job;
   card.innerHTML = "";
-  const est = el("span", { class: "muted" }, estimate(job));
+  const est = el("span", { class: "chip" }, estimate(job));
   const rows = doc.slides.map((slide, i) => {
     const img = el("img", { src: doc.thumbs[i], alt: `Slide ${i + 1}`, loading: "lazy" });
     img.addEventListener("click", () => {
@@ -328,21 +352,42 @@ function renderJob(job) {
     : "Summary script written from the document. You can edit any slide. " + (job.check ? checkSummary(job.check) : "");
   job.scriptNote = el("p", { class: "muted" }, noteText);
   const issues = auditAssessment(doc);
-  const audit = issues.length
-    ? el("div", { class: "flag audit" }, el("b", {}, "⚠ Check the assessment before filming"), el("ul", {}, ...issues.map((t) => el("li", {}, t))))
-    : null;
+  const audit = issues.length > 0;
   job.status = el("div", { class: "status" });
   job.out = el("div", { class: "out" });
-  card.append(
-    el("div", { class: "jobhead" }, el("h3", {}, doc.title), est),
-    el("p", { class: "muted" }, `${doc.slides.length} slides. Edit the words for each slide if you like, then make the video.`),
+  job.pill = el("span", { class: "pill" });
+  const n = doc.slides.length;
+  const script = el(
+    "details",
+    { class: "script" },
+    el("summary", {}, `Script: ${n} slide${n > 1 ? "s" : ""}, edit before recording if you like`),
     job.scriptNote,
-    ...(audit ? [audit] : []),
     ...rows,
-    el("div", { class: "actions" }, make, stop, reset),
-    job.status,
-    job.out,
+    el("div", { class: "actions" }, reset),
   );
+  if (!$("#auto").checked || job.scriptOpen) script.open = true;
+  script.addEventListener("toggle", () => (job.scriptOpen = script.open));
+  card.append(
+    el(
+      "div",
+      { class: "jobhead" },
+      docIcon(),
+      el("div", { class: "jobtitle" }, el("h3", {}, doc.title), el("div", { class: "meta" }, el("span", { class: "chip" }, `${n} slide${n > 1 ? "s" : ""}`), est)),
+      job.pill,
+    ),
+    el(
+      "div",
+      { class: "jobbody" },
+      ...(audit ? [el("div", { class: "flag audit", style: "margin-top:0" }, el("b", {}, "⚠ Check the assessment before filming"), el("ul", {}, ...issues.map((t) => el("li", {}, t))))] : []),
+      el("div", { class: "actions" }, make, stop),
+      job.status,
+      job.out,
+    ),
+    script,
+  );
+  if (job.done) setPill(job, "done", "✓ Done");
+  else if (job.running) setPill(job, "rec", "Recording");
+  else setPill(job, "", "Ready");
   job.makeBtn = make;
   job.stopBtn = stop;
   if (job.result) showResult(job);
@@ -379,6 +424,8 @@ function updateBatch() {
   const failed = jobs.filter((j) => j.failed && !j.done).length;
   const running = jobs.filter((j) => j.running).length;
   $("#batch").hidden = jobs.length === 0;
+  $("#how").hidden = jobs.length > 0;
+  document.body.classList.toggle("has-jobs", jobs.length > 0);
   if (running) {
     batchStart ||= Date.now();
     const counted = jobs.filter((j) => !j.failed || j.done);
@@ -425,12 +472,13 @@ async function downloadZip() {
 function progress(job, frac, msg) {
   job.frac = frac;
   if (!job.bar) {
-    job.bar = el("progress", { max: 1, value: 0 });
+    job.bar = el("i");
     job.msg = el("span");
-    job.clock = el("span", { class: "muted" });
-    job.status.replaceChildren(el("span", { class: "spin" }), job.msg, el("br"), job.bar, " ", job.clock);
+    job.clock = el("p", { class: "muted" });
+    job.status.replaceChildren(el("div", { class: "prog" }, el("span", { class: "spin" }), job.msg), el("div", { class: "track" }, job.bar), job.clock);
   }
-  job.bar.value = frac;
+  job.bar.style.width = (frac * 100).toFixed(1) + "%";
+  setPill(job, "rec", `Recording ${Math.round(frac * 100)}%`);
   if (msg) job.msg.textContent = msg;
   job.clock.textContent = `${Math.round(frac * 100)}% · ${clock((Date.now() - job.t0) / 1000)} so far`;
   updateBatch();
@@ -440,9 +488,12 @@ class Cancelled extends Error {}
 
 function showResult(job) {
   const { url, name } = job.result;
-  const video = el("video", { src: url, controls: "", playsinline: "", preload: "metadata" });
-  const link = el("a", { href: url, download: name, class: "button primary" }, `Download ${name}`);
-  job.out.replaceChildren(video, el("div", { class: "actions" }, link));
+  // Start the preview a few seconds in, so it shows a picture instead of the black fade-in.
+  const video = el("video", { src: url + "#t=4", controls: "", playsinline: "", preload: "metadata" });
+  const link = el("a", { href: url, download: name, class: "button primary" }, "⬇ Download video");
+  job.out.replaceChildren(video, el("div", { class: "side" }, link, el("p", { class: "muted" }, name)));
+  job.makeBtn.textContent = "Make again";
+  job.makeBtn.className = "";
 }
 
 async function recordJob(job) {
@@ -534,6 +585,7 @@ async function recordJob(job) {
     job.done = true;
     job.failed = false;
     job.frac = 1;
+    setPill(job, "done", "✓ Done");
     job.status.textContent = `✓ Done: ${Math.round(seconds)} second video, made in ${clock((Date.now() - job.t0) / 1000)}.`;
     if (removed.length)
       job.status.append(el("div", { class: "flag" }, "⚠ Left out because they did not make sense: " + removed.map((r) => `“${r.text}” (${r.why})`).join(" ")));
@@ -547,9 +599,11 @@ async function recordJob(job) {
       );
   } catch (err) {
     if (job.cancelled) {
+      setPill(job, "bad", "Stopped");
       job.status.textContent = "Stopped. Press Make video to start again (parts already recorded are kept).";
       job.failed = true;
     } else {
+      setPill(job, "bad", "Failed");
       job.status.textContent = "✗ Something went wrong: " + (err.message || err) + ". Press Make video to try again.";
       console.error(err);
     }

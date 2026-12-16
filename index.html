@@ -5,118 +5,196 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RAMS to Video</title>
 <style>
-:root{--ink:#1d2433;--muted:#5d6678;--line:#dfe3ea;--bg:#f5f7fa;--brand:#1f7a4d;--brand2:#e8f4ee;--warn:#b3261e}
+:root{--ink:#18212f;--muted:#5d6678;--line:#e3e7ee;--bg:#f3f5f8;--brand:#1f7a4d;--brand-d:#145c3a;--brand2:#e8f4ee;--warn:#b3261e;--amber:#fff6e0;--amber-ink:#7a5200;--r:14px;--sh:0 1px 2px rgba(16,24,40,.05),0 2px 8px rgba(16,24,40,.04)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
-main{max-width:1100px;margin:0 auto;padding:28px 20px 80px}
-h1{font-size:26px;margin:0 0 4px}
-h2{font-size:17px;margin:0 0 12px}
-h3{font-size:17px;margin:0}
+header.top{background:linear-gradient(135deg,var(--brand-d),var(--brand) 60%,#2b9462);color:#fff}
+header.top .in{max-width:1100px;margin:0 auto;padding:26px 20px 64px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.logo{width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.16);display:grid;place-items:center;flex:none}
+.logo svg{width:24px;height:24px}
+header.top h1{font-size:24px;margin:0;letter-spacing:-.01em}
+header.top p{margin:2px 0 0;opacity:.88;font-size:14.5px}
+.badge{margin-left:auto;display:inline-flex;gap:6px;align-items:center;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);padding:6px 12px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+main{max-width:1100px;margin:-44px auto 0;padding:0 20px 110px}
+h2{font-size:16px;margin:0 0 12px}
+h3{font-size:17px;margin:0;line-height:1.3}
 .muted{color:var(--muted);margin:4px 0 12px}
-.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}
-#drop{border:2px dashed #b9c2cf;border-radius:12px;background:#fff;padding:36px;text-align:center;cursor:pointer;transition:.15s}
-#drop.over{border-color:var(--brand);background:var(--brand2)}
-#drop strong{display:block;font-size:17px;margin-bottom:4px}
-details summary{cursor:pointer;font-weight:600}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px;margin:16px 0;box-shadow:var(--sh)}
+#drop{display:flex;flex-direction:column;align-items:center;gap:6px;border:2px dashed #b9c6d3;border-radius:var(--r);background:#fff;padding:34px 20px 30px;text-align:center;cursor:pointer;transition:.15s;box-shadow:var(--sh);margin:0}
+#drop:hover{border-color:var(--brand)}
+#drop.over{border-color:var(--brand);background:var(--brand2);transform:scale(1.005)}
+#drop .ico{width:56px;height:56px;border-radius:50%;background:var(--brand2);color:var(--brand);display:grid;place-items:center;margin-bottom:4px}
+#drop strong{display:block;font-size:18px;color:var(--ink);font-weight:650}
+#drop .muted{margin:0;font-size:14px;font-weight:400}
+#drop .pick{margin-top:10px;background:var(--brand);color:#fff;padding:9px 18px;border-radius:99px;font-weight:600;font-size:14px}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0 0}
+.how div{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--muted)}
+.how b{flex:none;width:26px;height:26px;border-radius:50%;background:#fff;border:1px solid var(--line);color:var(--brand);display:grid;place-items:center;font-size:13px}
+.how strong{display:block;color:var(--ink);font-size:14px}
+.settings h2{display:flex;align-items:center;gap:8px}
+.quick{display:grid;grid-template-columns:2fr 1.3fr 1.3fr 1fr;gap:14px}
+details.more{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+details summary{cursor:pointer;font-weight:600;color:var(--brand);list-style:none;display:inline-flex;align-items:center;gap:6px;user-select:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:.15s;margin-right:2px}
+details[open]>summary::before{transform:rotate(45deg)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}
-label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}
-input,select,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid #c9d0db;border-radius:8px;background:#fff;color:inherit}
-textarea{resize:vertical}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:5px}
+label.check{font-weight:400;color:var(--ink);display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:0 0 10px}
+input,select,textarea{width:100%;font:inherit;padding:9px 11px;border:1px solid #cfd6e0;border-radius:9px;background:#fff;color:inherit;transition:border-color .15s,box-shadow .15s}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235d6678' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px rgba(31,122,77,.15)}
+textarea{resize:vertical;line-height:1.55}
+input[type=checkbox]{width:17px;height:17px;margin:2px 0 0;accent-color:var(--brand);flex:none}
 .audit ul{margin:4px 0 0 18px;padding:0}.audit li{margin:2px 0}
-.flag{margin:6px 0;padding:6px 10px;border-radius:6px;background:#fff6e0;color:#7a5200;font-size:13px}textarea.flagged{border-color:#e0a800;box-shadow:0 0 0 2px #ffe8a3}
-input[type=checkbox]{width:auto;margin-right:6px}
-button,.button{font:inherit;font-weight:600;padding:9px 16px;border-radius:8px;border:1px solid #c9d0db;background:#fff;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+.flag{margin:8px 0;padding:8px 12px;border-radius:9px;background:var(--amber);color:var(--amber-ink);font-size:13px;border:1px solid #f3dfa8}
+textarea.flagged{border-color:#e0a800;box-shadow:0 0 0 2px #ffe8a3}
+button,.button{font:inherit;font-weight:600;padding:9px 16px;border-radius:9px;border:1px solid #cfd6e0;background:#fff;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:.15s}
+button:hover:not(:disabled),.button:hover{border-color:#aab4c2;background:#f8fafc}
 button:disabled{opacity:.55;cursor:default}
-.primary{background:var(--brand);border-color:var(--brand);color:#fff}
-.small{padding:4px 10px;font-size:13px;margin-top:6px}
-.batch{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:8px;z-index:5;font-weight:600}
-.spin{display:inline-block;width:12px;height:12px;border:2px solid #c9d0db;border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite;margin-right:8px;vertical-align:-1px}
+.primary,button.primary,.button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.primary:hover:not(:disabled),.button.primary:hover{background:var(--brand-d);border-color:var(--brand-d)}
+.small{padding:5px 11px;font-size:13px;margin-top:8px}
+.batch{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;position:sticky;top:10px;z-index:5;font-weight:600;padding:14px 20px;backdrop-filter:blur(6px);background:rgba(255,255,255,.94)}
+progress{appearance:none;-webkit-appearance:none;height:8px;border:0;border-radius:99px;background:#e7ebf0;overflow:hidden;width:260px;vertical-align:middle}
+progress::-webkit-progress-bar{background:#e7ebf0;border-radius:99px}
+progress::-webkit-progress-value{background:var(--brand);border-radius:99px;transition:width .4s}
+progress::-moz-progress-bar{background:var(--brand);border-radius:99px}
+#batchprog{margin-top:8px;display:block}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid #cfd6e0;border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
-.status progress{width:320px;max-width:70%}
-.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-.jobhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
-.slide{display:grid;grid-template-columns:260px 1fr;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
-.thumb img{width:100%;border:1px solid var(--line);border-radius:6px;cursor:zoom-in;display:block}
-.thumb span{font-size:12px;color:var(--muted)}
-.status{margin-top:12px;font-weight:600}
-.out video{width:100%;max-width:720px;margin-top:12px;border-radius:8px;background:#000;display:block}
-progress{width:260px;vertical-align:middle}
-#voicebar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 20px;display:flex;gap:12px;align-items:center;font-size:14px}
-#error{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--warn);color:#fff;padding:10px 16px;border-radius:8px;max-width:90vw;z-index:9}
-#tryout{font-family:ui-monospace,monospace;font-size:13px;background:var(--bg);border-radius:8px;padding:8px 10px;margin-top:6px;min-height:36px}
-dialog{border:0;border-radius:10px;padding:0;max-width:95vw}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.job{padding:0;overflow:hidden}
+.jobhead{display:flex;align-items:center;gap:14px;padding:18px 20px}
+.docico{width:42px;height:42px;border-radius:10px;background:#eaf1fb;color:#2a5aa8;display:grid;place-items:center;flex:none}
+.jobtitle{flex:1;min-width:0}
+.meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+.chip{font-size:12.5px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:1px 9px}
+.pill{font-size:12.5px;font-weight:700;border-radius:99px;padding:4px 11px;white-space:nowrap;background:#eef1f5;color:var(--muted)}
+.pill.rec{background:#e7f0fd;color:#1d4fa0}.pill.done{background:var(--brand2);color:var(--brand-d)}.pill.bad{background:#fdecea;color:var(--warn)}
+.jobbody{padding:0 20px 20px}
+.jobbody>.actions:first-child{margin-top:0}
+.status{margin-top:14px;font-weight:600}
+.status:empty{display:none}
+.prog{display:flex;align-items:center;gap:10px}
+.track{height:8px;border-radius:99px;background:#e7ebf0;overflow:hidden;margin:9px 0 5px}
+.track i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brand),#34a36d);border-radius:99px;transition:width .4s}
+.status .muted{font-weight:400;font-size:13px;margin:0}
+.out:empty{display:none}
+.out{margin-top:14px}
+.out{display:grid;grid-template-columns:minmax(0,560px) 1fr;gap:18px;align-items:start}
+.out video{width:100%;border-radius:10px;background:#000;display:block;box-shadow:var(--sh)}
+.out .side{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.out .side .button{padding:11px 18px}
+.out .side .muted{margin:0;font-size:13px;word-break:break-all}
+details.script{border-top:1px solid var(--line);background:#fafbfc;padding:12px 20px}
+details.script[open]{padding-bottom:18px}
+details.script .muted{font-size:13.5px}
+.slide{display:grid;grid-template-columns:240px 1fr;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.thumb img{width:100%;border:1px solid var(--line);border-radius:8px;cursor:zoom-in;display:block;background:#fff;transition:.15s}
+.thumb img:hover{box-shadow:0 4px 14px rgba(16,24,40,.12)}
+.thumb span{font-size:12px;color:var(--muted);font-weight:600}
+#voicebar{position:fixed;right:20px;bottom:20px;max-width:min(440px,calc(100vw - 40px));background:#18212f;color:#fff;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;font-size:14px;box-shadow:0 10px 30px rgba(16,24,40,.25);z-index:8;flex-wrap:wrap}
+#voicebar .spin{border-color:rgba(255,255,255,.25);border-top-color:#7fd3a6}
+#voicebar progress{width:100%;height:6px;background:rgba(255,255,255,.18)}
+#voicebar progress::-webkit-progress-bar{background:rgba(255,255,255,.18)}
+#voicebar progress::-webkit-progress-value{background:#7fd3a6}
+#voicebar progress::-moz-progress-bar{background:#7fd3a6}
+#voicemsg{flex:1}
+#error{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--warn);color:#fff;padding:10px 16px;border-radius:10px;max-width:90vw;z-index:9;box-shadow:0 10px 30px rgba(16,24,40,.25)}
+#tryout{font-family:ui-monospace,monospace;font-size:13px;background:var(--bg);border-radius:9px;padding:8px 10px;margin-top:6px;min-height:36px}
+dialog{border:0;border-radius:12px;padding:0;max-width:95vw}
+dialog::backdrop{background:rgba(16,24,40,.6)}
 dialog img{display:block;max-width:95vw;max-height:90vh}
-@media (max-width:700px){.slide{grid-template-columns:1fr}}
+body.has-jobs #drop{flex-direction:row;justify-content:center;padding:14px 20px;gap:14px;flex-wrap:wrap}
+body.has-jobs #drop .ico{width:38px;height:38px;margin:0}body.has-jobs #drop .ico svg{width:20px;height:20px}
+body.has-jobs #drop strong{font-size:16px}body.has-jobs #drop .pick{margin:0}
+@media (max-width:860px){.quick{grid-template-columns:1fr 1fr}}
+@media (max-width:700px){.out{grid-template-columns:1fr}.slide{grid-template-columns:1fr}.how{grid-template-columns:1fr}.badge{margin-left:0}.quick{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
+<header class="top"><div class="in">
+  <div class="logo"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5.5v13l10.5-6.5z"/></svg></div>
+  <div><h1>RAMS to Video</h1><p>Turn Word risk assessments into short narrated safety briefings for your cleaning teams.</p></div>
+  <span class="badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Documents stay on this computer</span>
+</div></header>
 <main>
-  <h1>RAMS to Video</h1>
-  <p class="muted">Turn a Word risk assessment into a short narrated video: landscape slides, a voiceover for each slide, and a push transition between them. Everything runs on this computer; your documents are not uploaded anywhere.</p>
-
   <label id="drop" for="file">
-    <strong>Drop Word documents here</strong>
-    <span class="muted">or click to choose .docx files. Pick as many as you like: up to 5 are made at the same time</span>
+    <span class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6M9 14l3-3 3 3"/></svg></span>
+    <strong>Drop your RAMS Word documents here</strong>
+    <span class="muted">.docx files · pick as many as you like · up to 5 are made at the same time</span>
+    <span class="pick">Choose files</span>
     <input id="file" type="file" accept=".docx" multiple hidden>
   </label>
+  <div class="how" id="how">
+    <div><b>1</b><span><strong>Add documents</strong>A short script is written from each assessment.</span></div>
+    <div><b>2</b><span><strong>Check the script</strong>Edit any slide and listen to it before recording.</span></div>
+    <div><b>3</b><span><strong>Download the videos</strong>60 to 90 second MP4s, ready to share.</span></div>
+  </div>
 
-  <details class="card">
-    <summary>Settings</summary>
-    <div class="grid">
+  <section class="card settings">
+    <h2>Video settings</h2>
+    <div class="quick">
       <div><label for="voice">Voice</label>
         <select id="voice">
           <optgroup label="British">
-            <option value="bf_emma">Emma (British, female; most natural British voice)</option>
-            <option value="bm_george">George (British, male)</option>
-            <option value="bm_fable">Fable (British, male)</option>
-            <option value="bf_isabella">Isabella (British, female)</option>
-            <option value="bm_lewis">Lewis (British, male)</option>
-            <option value="bf_alice">Alice (British, female)</option>
-            <option value="bf_lily">Lily (British, female)</option>
-            <option value="bm_daniel">Daniel (British, male)</option>
+            <option value="bf_emma">Emma, British female (most natural)</option>
+            <option value="bm_george">George, British male</option>
+            <option value="bm_fable">Fable, British male</option>
+            <option value="bf_isabella">Isabella, British female</option>
+            <option value="bm_lewis">Lewis, British male</option>
+            <option value="bf_alice">Alice, British female</option>
+            <option value="bf_lily">Lily, British female</option>
+            <option value="bm_daniel">Daniel, British male</option>
           </optgroup>
           <optgroup label="American (the most human-sounding voices)">
-            <option value="af_heart">Heart (American, female; most natural overall)</option>
-            <option value="af_bella">Bella (American, female)</option>
-            <option value="af_nicole">Nicole (American, female, soft)</option>
-            <option value="am_fenrir">Fenrir (American, male)</option>
-            <option value="am_michael">Michael (American, male)</option>
+            <option value="af_heart">Heart, American female (most natural)</option>
+            <option value="af_bella">Bella, American female</option>
+            <option value="af_nicole">Nicole, American female (soft)</option>
+            <option value="am_fenrir">Fenrir, American male</option>
+            <option value="am_michael">Michael, American male</option>
           </optgroup>
         </select></div>
       <div><label for="quality">Voice quality</label>
         <select id="quality">
-          <option value="natural">Natural (best; 330 MB download the first time)</option>
-          <option value="fast">Faster (more robotic; 90 MB download)</option>
+          <option value="natural">Natural (best)</option>
+          <option value="fast">Faster (smaller download)</option>
         </select></div>
       <div><label for="style">Video style</label>
         <select id="style">
-          <option value="animated">Animated: moving camera, title, captions</option>
-          <option value="plain">Plain slides (quickest to build)</option>
+          <option value="animated">Animated cleaners and captions</option>
+          <option value="plain">Plain slides (quickest)</option>
         </select></div>
-      <div><label for="maxlen">Maximum length (seconds, 60 to 90; videos are never shorter than 60)</label><input id="maxlen" type="number" min="60" max="90" step="5"></div>
-      <div><label for="parallel">Videos to make at the same time</label><select id="parallel"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option></select></div>
-      <div><label for="year">Assessment start year (fills blank dates)</label><input id="year" type="number" min="2000" max="2100"></div>
-      <div><label style="font-weight:400;color:inherit"><input id="auto" type="checkbox" checked>Record the videos straight away when files are added (untick to check scripts first, then press Record all videos)</label>
-        <label style="font-weight:400;color:inherit;margin-top:8px"><input id="stopdecl" type="checkbox" checked>Stop after the employee declaration (leave out the blank signature table)</label></div>
+      <div><label for="parallel">Make at once</label><select id="parallel"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option></select></div>
     </div>
-    <div class="grid">
-      <div><label for="fixes">Pronunciation fixes (one per line: <i>text = how to say it</i>)</label><textarea id="fixes" rows="8"></textarea>
-        <button id="resetfixes" class="small">Reset to defaults</button></div>
-      <div>
-        <label for="words">Acronyms to say as words, not letters (e.g. RIDDOR COSHH)</label><input id="words" placeholder="Leave empty to spell out every acronym">
-        <p class="muted" style="font-size:13px">Acronyms like KES or PPE are read as letters. Numbers of 3 or more digits (999, 001) are read digit by digit; years like 1974 are read normally.</p>
-        <label for="trytext">Try a sentence</label><input id="trytext" value="In an emergency call 999. Wear your PPE, as set out in KES 001 and RIDDOR.">
-        <div id="tryout"></div><button id="tryplay" class="small">Play</button>
+    <details class="more">
+      <summary>More settings</summary>
+      <div class="grid">
+        <div><label for="maxlen">Maximum length (seconds, 60 to 90; videos are never shorter than 60)</label><input id="maxlen" type="number" min="60" max="90" step="5"></div>
+        <div><label for="year">Assessment start year (fills blank dates)</label><input id="year" type="number" min="2000" max="2100"></div>
+        <div><label class="check"><input id="auto" type="checkbox" checked><span>Record the videos straight away when files are added (untick to check scripts first, then press Record all videos)</span></label>
+          <label class="check"><input id="stopdecl" type="checkbox" checked><span>Stop after the employee declaration (leave out the blank signature table)</span></label></div>
       </div>
-      <div>
-        <label for="closing">Closing line (added to the end of every video)</label><textarea id="closing" rows="3"></textarea>
+      <div class="grid">
+        <div><label for="fixes">Pronunciation fixes (one per line: <i>text = how to say it</i>)</label><textarea id="fixes" rows="8"></textarea>
+          <button id="resetfixes" class="small">Reset to defaults</button></div>
+        <div>
+          <label for="words">Acronyms to say as words, not letters (e.g. RIDDOR COSHH)</label><input id="words" placeholder="Leave empty to spell out every acronym">
+          <p class="muted" style="font-size:13px">Acronyms like KES or PPE are read as letters. Numbers of 3 or more digits (999, 001) are read digit by digit; years like 1974 are read normally.</p>
+          <label for="trytext">Try a sentence</label><input id="trytext" value="In an emergency call 999. Wear your PPE, as set out in KES 001 and RIDDOR.">
+          <div id="tryout"></div><button id="tryplay" class="small">▶ Play</button>
+        </div>
+        <div>
+          <label for="closing">Closing line (added to the end of every video)</label><textarea id="closing" rows="3"></textarea>
+        </div>
       </div>
-    </div>
-  </details>
+    </details>
+  </section>
 
   <div id="batch" class="card batch" hidden>
-    <div style="flex:1;min-width:260px"><span id="batchmsg"></span><br><progress id="batchprog" max="1" value="0" hidden style="width:100%"></progress></div>
+    <div style="flex:1;min-width:260px"><span id="batchmsg"></span><progress id="batchprog" max="1" value="0" hidden style="width:100%"></progress></div>
     <div class="actions" style="margin-top:0"><button id="makeall" class="primary" hidden>Record all videos</button><button id="zipall" class="primary" hidden>Download all (zip)</button></div>
   </div>
   <div id="jobs"></div>
