@@ -1,18 +1,12 @@
 // The character rig: front-facing (three-quarter) office cleaner in a clean
-// educational illustration style (inspired by professional safety / public-health
-// animations). Soft outlines, restrained shading, natural head/torso curves,
-// and a soft contact shadow.
+// educational illustration style. Soft outlines, restrained shading, natural
+// head/torso curves, free per-finger control, and a soft contact shadow.
 //
-// Arms are posed by hand targets (two-bone IK, elbows always bend outward),
-// so a scene says "right hand on the mop handle here" rather than angles.
 // Everything is a pure function of t, so every frame can be drawn on its own.
-//
-// person(ctx, o) draws one person standing on the floor at (o.x, o.y) and
-// returns the world positions of the hands and head, so scenes can hang
-// props on them.
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, u) => a + (b - a) * u;
 
 /** Mix a hex colour toward black (amt < 0) or white (amt > 0). amt in -100..100. */
 export function shade(hex, amt) {
@@ -24,7 +18,6 @@ export function shade(hex, amt) {
   return "#" + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
 }
 
-// Softer outlines for a clean educational illustration look
 const line = (fill) => shade(fill, -26);
 
 /** Fill a path with a clean outline in a darker tone of the same colour. */
@@ -71,10 +64,6 @@ export function limb(ctx, pts, width, colour, cap = "round") {
   }
 }
 
-/**
- * Two-bone IK: shoulder S, hand target P, bone lengths a, b. side -1 (viewer's
- * left arm) or 1. Elbows hang outward and down, like real ones.
- */
 function ik(S, P, a, b, side) {
   let dx = P[0] - S[0];
   let dy = P[1] - S[1];
@@ -101,13 +90,11 @@ function ik(S, P, a, b, side) {
   return { E, H: [S[0] + dx, S[1] + dy] };
 }
 
-/** Small deterministic noise from a number. */
 const hash = (n) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
 
-// Balanced adult proportions (origin at the feet, y up is negative).
 const M = { hip: 238, torso: 186, upper: 108, fore: 104, head: 90 };
 
 let PF = null;
@@ -136,6 +123,26 @@ function avgNum(got, k, now) {
     w += g.w;
   }
   return a / w;
+}
+
+/** Resolve finger specification into [thumb, index, middle, ring, pinky] in 0..1. */
+function resolveFingers(spec, fallbackCurl, isThumbUp) {
+  if (isThumbUp) return [0.15, 0.95, 0.95, 0.95, 0.95];
+  if (typeof spec === "string") {
+    if (spec === "open") return [0.1, 0.1, 0.1, 0.1, 0.1];
+    if (spec === "grip" || spec === "fist") return [0.85, 0.9, 0.9, 0.9, 0.9];
+    if (spec === "point") return [0.75, 0.05, 0.9, 0.92, 0.95];
+    if (spec === "thumbsUp") return [0.15, 0.95, 0.95, 0.95, 0.95];
+  }
+  if (Array.isArray(spec) && spec.length === 5 && spec.every((v) => typeof v === "number")) {
+    return spec.map((v) => clamp(v, 0, 1));
+  }
+  if (typeof spec === "number") {
+    const c = clamp(spec, 0, 1);
+    return [c * 0.75, c, c, c, c];
+  }
+  const c = clamp(fallbackCurl, 0, 1);
+  return [c * 0.75, c, c, c, c];
 }
 
 export function person(ctx, o) {
@@ -220,13 +227,11 @@ export function person(ctx, o) {
   ctx.translate(x, y);
   ctx.scale(s, s);
 
-  // Soft ground shadow
   ctx.fillStyle = "rgba(20,30,50,0.16)";
   ctx.beginPath();
   ctx.ellipse(0, 4, 116, 16, 0, 0, TAU);
   ctx.fill();
 
-  // ---- legs ----
   const trousers = look.trousers;
   for (const sd of [-1, 1]) {
     let lift = 0;
@@ -261,7 +266,6 @@ export function person(ctx, o) {
     }
   }
 
-  // ---- upper body, leaning about the hips ----
   ctx.save();
   ctx.translate(0, pivotY);
   ctx.rotate(lean);
@@ -285,7 +289,6 @@ export function person(ctx, o) {
   const swingArm = (sd) =>
     walking ? -wa * Math.sin((o.walk + (sd > 0 ? 0.5 : 0)) * TAU + 0.6) * 1.25 : 0;
 
-  // Natural relaxed hand rest slightly away from the hip so arms don't pinch inward
   const rest = (sd) => {
     const i = idle(sd);
     const sw = swingArm(sd);
@@ -302,7 +305,6 @@ export function person(ctx, o) {
   const target = (p, sd) => {
     if (typeof p === "function") p = p(anchors);
     if (typeof p === "string") p = anchors[p];
-    // Convert world target into leaned-local space so it stays anchored during lean
     const L = p ? rotLocal([(p[0] - x) / s, (p[1] - y) / s]) : null;
     const k = sd < 0 ? "hl" : "hr";
     if (rec) rec[k] = L;
@@ -358,14 +360,11 @@ export function person(ctx, o) {
   const inj = o.injury || null;
   const bareL = (o.rolled === "L" || o.rolled === "both" || (inj && inj.arm === "L")) && look.skin;
   const bareR = (o.rolled === "R" || o.rolled === "both" || (inj && inj.arm === "R")) && look.skin;
-
   const top = look.top;
 
-  // Back arm pass
   arm(ctx, SL, armL, top, bareL);
   arm(ctx, SR, armR, shade(top, -5), bareR);
 
-  // Sculpted torso: sloped shoulders, gentle waist curve, rounded hem
   const torsoPath = () => {
     ctx.moveTo(-66, sh + 24);
     ctx.bezierCurveTo(-68, sh - 2, -42, sh - 6, -16, sh - 4);
@@ -379,7 +378,6 @@ export function person(ctx, o) {
   paint(ctx, top, torsoPath);
   softTone(ctx, torsoPath, top, -10);
 
-  // Neck with soft chin shadow
   paint(ctx, look.skin, () => ctx.roundRect(-16, sh - 36, 32, 38, 13), 2.8);
   ctx.fillStyle = "rgba(55,28,20,0.14)";
   ctx.fillRect(-15, sh - 16, 30, 12);
@@ -438,7 +436,6 @@ export function person(ctx, o) {
     ctx.stroke();
   }
 
-  // Head
   ctx.save();
   ctx.translate(headC[0], headC[1] + 36);
   ctx.rotate(tilt);
@@ -446,7 +443,6 @@ export function person(ctx, o) {
   drawHead(ctx, o, look, face, eye, t, seed);
   ctx.restore();
 
-  // Front arm pass
   for (const [Sx, A, c, bare, sd] of [
     [SL, armL, top, bareL, "L"],
     [SR, armR, shade(top, -5), bareR, "R"],
@@ -466,7 +462,7 @@ export function person(ctx, o) {
     pain(ctx, inj.back === "L" ? -76 : 76, hipY - 20, 60, t + 0.3, inj.amt ?? 1);
   }
 
-  ctx.restore(); // end of lean
+  ctx.restore();
 
   const hands = {
     L: leanedLocalToWorld(armL.H),
@@ -492,17 +488,39 @@ export function person(ctx, o) {
 
   const gl = Array.isArray(o.gloves) ? o.gloves : [o.gloves, o.gloves];
   const grip = Array.isArray(o.grip) ? o.grip : [o.grip, o.grip];
-  const state = (sd, k) => {
-    const g = !!(o.fist || grip[sd < 0 ? 0 : 1]);
-    let curl = g ? 1 : 0;
-    let relax = handAtRest[k] && !g ? 1 : 0;
-    if (rec) (rec[k + "c"] = curl), (rec[k + "x"] = relax);
-    if (got) (curl = avgNum(got, k + "c", curl)), (relax = avgNum(got, k + "x", relax));
-    return { curl, relax, vel: handVel[k] };
+  const fSpec =
+    o.fingers && typeof o.fingers === "object" && !Array.isArray(o.fingers) && ("L" in o.fingers || "R" in o.fingers)
+      ? [o.fingers.L, o.fingers.R]
+      : Array.isArray(o.fingers) && o.fingers.length === 2 && !o.fingers.every((v) => typeof v === "number")
+        ? [o.fingers[0], o.fingers[1]]
+        : [o.fingers, o.fingers];
+
+  const state = (sd, k, idx) => {
+    const g = !!(o.fist || grip[idx]);
+    const curlTarget = g ? 1 : 0;
+    const relaxTarget = handAtRest[k] && !g ? 1 : 0;
+    const isUp = o.thumbsUp === (sd < 0 ? "L" : "R");
+    const rawF = resolveFingers(fSpec[idx], curlTarget, isUp);
+
+    let curl = curlTarget;
+    let relax = relaxTarget;
+    let fArr = rawF;
+
+    if (rec) {
+      rec[k + "c"] = curlTarget;
+      rec[k + "x"] = relaxTarget;
+      for (let j = 0; j < 5; j++) rec[k + "f" + j] = rawF[j];
+    }
+    if (got) {
+      curl = avgNum(got, k + "c", curlTarget);
+      relax = avgNum(got, k + "x", relaxTarget);
+      fArr = rawF.map((val, j) => avgNum(got, k + "f" + j, val));
+    }
+    return { curl, relax, fingers: fArr, vel: handVel[k] };
   };
 
-  hand(ctx, armL, -1, gl[0] || look.skin, o.thumbsUp === "L", state(-1, "hl"));
-  hand(ctx, armR, 1, gl[1] || look.skin, o.thumbsUp === "R", state(1, "hr"));
+  hand(ctx, armL, -1, gl[0] || look.skin, o.thumbsUp === "L", state(-1, "hl", 0));
+  hand(ctx, armR, 1, gl[1] || look.skin, o.thumbsUp === "R", state(1, "hr", 1));
 
   ctx.restore();
   ctx.restore();
@@ -668,31 +686,33 @@ function pain(ctx, x, y, r, t, amt = 1) {
   ctx.fill();
 }
 
-function digit(ctx, colour, x, y, ang, len, w) {
+function digit(ctx, colour, x, y, ang, len, w, curl = 0) {
+  const effLen = Math.max(4, len * lerp(1, 0.42, curl));
+  const bend = curl * 0.48;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(ang);
+  ctx.rotate(ang + bend);
   paint(ctx, colour, () => {
     ctx.beginPath();
-    ctx.moveTo(-w * 0.45, 0);
-    ctx.bezierCurveTo(-w * 0.42, len * 0.45, -w * 0.34, len * 0.88, 0, len + w * 0.22);
-    ctx.bezierCurveTo(w * 0.34, len * 0.88, w * 0.42, len * 0.45, w * 0.45, 0);
+    ctx.moveTo(-w * 0.46, 0);
+    ctx.bezierCurveTo(-w * 0.42, effLen * 0.45, -w * 0.34, effLen * 0.88, 0, effLen + w * 0.22);
+    ctx.bezierCurveTo(w * 0.34, effLen * 0.88, w * 0.42, effLen * 0.45, w * 0.46, 0);
     ctx.closePath();
   }, 2.1);
   ctx.restore();
 }
 
-function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, vel: [0, 0] }) {
+function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, fingers: [0, 0, 0, 0, 0], vel: [0, 0] }) {
   const [hx, hy] = arm.H;
   const fore = Math.atan2(arm.H[1] - arm.E[1], arm.H[0] - arm.E[0]);
-  const { curl, relax } = st;
+  const f = st.fingers || [0, 0, 0, 0, 0];
+  const avgFinger = (f[1] + f[2] + f[3] + f[4]) * 0.25;
+  const relax = st.relax ?? 0;
 
-  let ang = fore + angDiff(fore, Math.PI / 2) * 0.5 * relax * (1 - curl * 0.6);
-
+  let ang = fore + angDiff(fore, Math.PI / 2) * 0.45 * relax * (1 - avgFinger * 0.5);
   const v = st.vel || [0, 0];
   const vp = -v[0] * Math.sin(ang) + v[1] * Math.cos(ang);
-  ang += clamp(-vp / 1600, -0.32, 0.32) * (1 - curl * 0.5);
-
+  ang += clamp(-vp / 1600, -0.32, 0.32) * (1 - avgFinger * 0.4);
   if (thumbUp) ang = -Math.PI / 2 + side * 0.12;
 
   ctx.save();
@@ -704,57 +724,49 @@ function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, vel: [0
       ctx.beginPath();
       ctx.roundRect(-8, -13, 22, 26, 11);
     }, 2.2);
-    digit(ctx, colour, 2, -side * 10, -Math.PI / 2 + side * 0.1, 18, 8.5);
+    digit(ctx, colour, 2, -side * 10, -Math.PI / 2 + side * 0.1, 18, 8.5, f[0]);
     ctx.restore();
     return;
   }
 
-  if (curl > 0.5) {
-    paint(ctx, colour, () => {
-      ctx.beginPath();
-      ctx.roundRect(-7, -13, 24, 26, 11);
-    }, 2.2);
-
-    ctx.strokeStyle = shade(colour, -20);
-    ctx.lineWidth = 2;
-    ctx.lineCap = "round";
+  const palmW = lerp(20, 15, relax * 0.6 + avgFinger * 0.25);
+  const palmH = lerp(23, 19, relax * 0.5);
+  paint(ctx, colour, () => {
     ctx.beginPath();
-    ctx.moveTo(8, -7);
-    ctx.lineTo(8, 7);
-    ctx.stroke();
+    ctx.roundRect(-palmW * 0.45, -palmH * 0.5, palmW, palmH, 9.5);
+  }, 2.2);
 
-    digit(ctx, colour, 1, side * 8, side * 0.45, 12, 7.5);
-  } else {
-    const c = clamp(curl * 2, 0, 1);
-    const r = relax;
+  // Four fingers with independent curl (f[1]..f[4])
+  const lens = [14.5, 17, 16, 13];
+  const spreadBase = [-0.22, -0.07, 0.08, 0.23];
+  const yOffsets = [-7.8, -2.6, 2.6, 7.8];
 
-    const palmW = 20 - 5 * r;
-    const palmH = 22 - 3 * r;
-    paint(ctx, colour, () => {
-      ctx.beginPath();
-      ctx.roundRect(-palmW * 0.45, -palmH * 0.5, palmW, palmH, 9);
-    }, 2.2);
-
-    const lens = [14.5, 17, 16, 13];
-    const spreadBase = [-0.2, -0.06, 0.08, 0.22];
-    const yOffsets = [-7.5, -2.5, 2.5, 7.5];
-
-    for (let i = 0; i < 4; i++) {
-      const len = lens[i] * (1 - 0.15 * r - 0.35 * c);
-      const angDigit = spreadBase[i] * (1 - 0.45 * r) - side * (0.15 * r + 0.35 * c);
-      digit(ctx, colour, palmW * 0.42, yOffsets[i] * (1 - 0.22 * r), angDigit, len, 6.4);
-    }
-
+  for (let i = 0; i < 4; i++) {
+    const fc = f[i + 1] ?? avgFinger;
+    const spread = spreadBase[i] * lerp(1, 0.35, relax * 0.6 + fc * 0.5);
     digit(
       ctx,
       colour,
-      1,
-      -side * (palmH * 0.45),
-      -side * (0.75 - 0.35 * r - 0.25 * c),
-      12.5 - 1.5 * r,
-      7.2
+      palmW * 0.42,
+      yOffsets[i] * lerp(1, 0.72, relax),
+      spread,
+      lens[i],
+      6.4,
+      fc
     );
   }
+
+  // Thumb with independent curl (f[0]) on the natural inner side
+  digit(
+    ctx,
+    colour,
+    2,
+    -side * (palmH * 0.44),
+    -side * lerp(0.78, 0.25, f[0]),
+    13,
+    7.2,
+    f[0]
+  );
 
   ctx.restore();
 }
@@ -814,26 +826,27 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
   paint(ctx, skin, headPath);
   softTone(ctx, headPath, skin, -8);
 
+  // Full crown & side-temple coverage clipped cleanly to the head
   ctx.save();
   headPath();
   ctx.clip();
   ctx.fillStyle = hair;
   if (style === "curly") {
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 11; i++) {
       ctx.beginPath();
-      ctx.arc(-R * 0.95 + i * 19, -R * 0.72 - (i % 2) * 6, 24, 0, TAU);
+      ctx.arc(-R * 1.02 + i * 18.5, -R * 0.68 - (i % 2) * 5, 25, 0, TAU);
       ctx.fill();
     }
   } else if (style === "buzz") {
     ctx.beginPath();
-    ctx.ellipse(0, -R * 0.68, R * 1.05, R * 0.55, 0, Math.PI, TAU);
+    ctx.ellipse(0, -R * 0.64, R * 1.08, R * 0.62, 0, 0, TAU);
     ctx.fill();
   } else {
     ctx.beginPath();
-    ctx.moveTo(-R * 1.05, 6);
-    ctx.bezierCurveTo(-R * 1.05, -R * 1.25, R * 1.05, -R * 1.25, R * 1.05, 2);
-    ctx.quadraticCurveTo(R * 0.35 + fx, -R * 0.58, -R * 0.12 + fx, -R * 0.54);
-    ctx.quadraticCurveTo(-R * 0.68, -R * 0.42, -R * 0.85, 8);
+    ctx.moveTo(-R * 1.1, 14);
+    ctx.bezierCurveTo(-R * 1.1, -R * 1.28, R * 1.1, -R * 1.28, R * 1.1, 12);
+    ctx.quadraticCurveTo(R * 0.35 + fx, -R * 0.56, -R * 0.12 + fx, -R * 0.52);
+    ctx.quadraticCurveTo(-R * 0.68, -R * 0.38, -R * 0.92, 16);
     ctx.closePath();
     ctx.fill();
   }
@@ -976,100 +989,6 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
   }
 }
 
-/**
- * Draws a 2D Numatic Henry-style canister vacuum standing on the floor at (x, y).
- * Options: x, y (floor contact), s (scale), hoseDir (-1 left, 1 right).
- */
-export function drawHenryVacuum(ctx, { x, y, s = 1, hoseDir = -1 } = {}) {
-  const red = "#d92b2b";
-  const black = "#23272e";
-  const metal = "#b8c0c8";
-
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(s, s);
-
-  ctx.fillStyle = "rgba(20,30,50,0.18)";
-  ctx.beginPath();
-  ctx.ellipse(0, 3, 62, 11, 0, 0, TAU);
-  ctx.fill();
-
-  paint(ctx, shade(red, -14), () => {
-    ctx.roundRect(-48, -18, 96, 14, 7);
-  }, 2.6);
-  for (const wx of [-32, 0, 32]) {
-    paint(ctx, black, () => {
-      ctx.arc(wx, -4, 7, 0, TAU);
-    }, 2.2);
-  }
-
-  paint(ctx, red, () => {
-    ctx.roundRect(-44, -84, 88, 70, 14);
-  }, 2.8);
-
-  const faceX = hoseDir * 4;
-  for (const ex of [-18, 18]) {
-    paint(ctx, "#ffffff", () => {
-      ctx.arc(faceX + ex, -56, 8.5, 0, TAU);
-    }, 2);
-    paint(ctx, black, () => {
-      ctx.arc(faceX + ex + hoseDir * 2, -55, 4, 0, TAU);
-    }, 0);
-  }
-  ctx.strokeStyle = black;
-  ctx.lineWidth = 3;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.arc(faceX, -48, 15, 0.2 * Math.PI, 0.8 * Math.PI);
-  ctx.stroke();
-
-  paint(ctx, black, () => {
-    ctx.moveTo(-46, -82);
-    ctx.quadraticCurveTo(-46, -118, 0, -118);
-    ctx.quadraticCurveTo(46, -118, 46, -82);
-    ctx.closePath();
-  }, 2.8);
-  paint(ctx, shade(black, 14), () => {
-    ctx.roundRect(-18, -127, 36, 11, 5);
-  }, 2.4);
-
-  const portX = faceX;
-  const portY = -36;
-  const endX = hoseDir * 95;
-  const endY = -12;
-
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.strokeStyle = shade(black, -15);
-  ctx.lineWidth = 14;
-  ctx.beginPath();
-  ctx.moveTo(portX, portY);
-  ctx.bezierCurveTo(portX + hoseDir * 35, portY - 12, endX - hoseDir * 25, endY + 18, endX, endY);
-  ctx.stroke();
-
-  ctx.strokeStyle = black;
-  ctx.lineWidth = 10;
-  ctx.stroke();
-  ctx.restore();
-
-  paint(ctx, black, () => {
-    ctx.arc(portX, portY, 9, 0, TAU);
-  }, 2.4);
-
-  const wandBaseX = -hoseDir * 36;
-  const nozzleX = -hoseDir * 68;
-  paint(ctx, metal, () => {
-    ctx.moveTo(wandBaseX, -96);
-    ctx.lineTo(nozzleX, -6);
-  }, 6);
-  paint(ctx, black, () => {
-    ctx.roundRect(nozzleX - 24, -10, 48, 10, 4);
-  }, 2.4);
-
-  ctx.restore();
-}
-
-/** Where a walker is at time t: position and the leg phase, with the speed matched to the stride. */
 export function walkAt(t, { x0, speed = 170, t0 = 0, stride = 240, s = 1 }) {
   const d = Math.max(0, t - t0) * speed;
   return { x: x0 + d, walk: d / (stride * s) };
