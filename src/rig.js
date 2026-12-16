@@ -110,7 +110,9 @@ const hash = (n) => {
 };
 
 // Body measurements, in pixels at s = 1 (origin at the feet, y up is negative).
-const M = { hip: 250, torso: 205, upper: 110, fore: 108, head: 78 };
+// Tuned for a cleaner educational look: slightly larger head, more balanced
+// adult proportions, less elongated torso (closer to SafeConsume-style illustration).
+const M = { hip: 238, torso: 188, upper: 108, fore: 104, head: 92 };
 
 /**
  * Draw a person. Options (all but x, y, look optional):
@@ -188,7 +190,9 @@ export function person(ctx, o) {
   if (rec) rec.walk = walking ? 1 : 0;
   // how far into walking: legs and arms ease between standing and striding
   const wa = got && walking ? Math.max(0.25, avgNum(got, "walk", 1)) : 1;
-  const breathe = Math.sin(t * TAU * 0.27 + seed);
+  // Stronger, more natural breathing + subtle idle weight shift when standing
+  const breathe = Math.sin(t * TAU * 0.22 + seed);
+  const idleSway = walking ? 0 : 2.2 * Math.sin(t * TAU * 0.31 + seed * 1.3);
   // Walk cycle (phase 0..1 per two steps). Each foot is planted for 60% of
   // the cycle and slides back under the body at exactly the walking speed (so
   // it stays still on the floor), then swings forward in a lifted arc. The
@@ -202,18 +206,22 @@ export function person(ctx, o) {
     if (p < 0.6) return { x: wa * dir * (half - (p / 0.6) * 2 * half), lift: 0, swing: 0 };
     const u = (p - 0.6) / 0.4;
     const e = u * u * (3 - 2 * u);
-    return { x: wa * dir * (-half + e * 2 * half), lift: wa * Math.sin(u * Math.PI) * 34, swing: wa * Math.sin(u * Math.PI) };
+    // Slightly higher foot lift + smoother swing for less stiff locomotion
+    return { x: wa * dir * (-half + e * 2 * half), lift: wa * Math.sin(u * Math.PI) * 42, swing: wa * Math.sin(u * Math.PI) };
   };
-  const bob = walking ? wa * (7 * Math.cos(o.walk * TAU * 2) - 2) : 0;
-  const sway = walking ? wa * 6 * Math.sin(o.walk * TAU) : 0; // weight over the planted foot
+  // More natural vertical bob and lateral weight transfer
+  const bob = walking ? wa * (9 * Math.cos(o.walk * TAU * 2) - 1.5) : breathe * 1.8;
+  const sway = walking ? wa * 9 * Math.sin(o.walk * TAU) : idleSway; // weight over the planted foot / idle sway
 
   // world <-> local
   const toLocal = (p) => [(p[0] - x) / s, (p[1] - y) / s];
   const toWorld = (p) => [x + p[0] * s, y + p[1] * s];
 
   const hipY = sit ? -44 : -M.hip + crouch * 150 + bob;
-  const sh = hipY - M.torso - breathe * 2.5; // shoulder line
-  const headC = [0, sh - 84];
+  // Stronger breathing movement on the shoulders + small idle lean
+  const sh = hipY - M.torso - breathe * 4.5;
+  // Head sits a bit higher relative to shoulders with the new proportions
+  const headC = [0, sh - 96];
 
   // where the face points: given, or toward what the person looks at
   let face = o.face ?? 0;
@@ -228,8 +236,8 @@ export function person(ctx, o) {
   } else eye = [face * 0.6, 0.05];
   if (rec) rec.face = face;
   if (got) face = avgNum(got, "face", face);
-  // a little life: the head drifts and tilts
-  const tilt = (o.tilt || 0) + 0.035 * Math.sin(t * TAU * 0.19 + seed) + (o.talk ? 0.025 * Math.sin(t * TAU * 1.1 + seed) : 0);
+  // a little life: the head drifts and tilts (slightly more noticeable for less "statue" feel)
+  const tilt = (o.tilt || 0) + 0.048 * Math.sin(t * TAU * 0.17 + seed) + (o.talk ? 0.032 * Math.sin(t * TAU * 1.05 + seed) : 0);
 
   ctx.save();
   ctx.translate(x, y);
@@ -305,9 +313,11 @@ export function person(ctx, o) {
     hipR: toWorld([90, hipY + 10]),
     head: toWorld(rot(headC)),
   };
-  const idle = (k) => [3 * Math.sin(t * TAU * 0.33 + seed + k), 4 * Math.sin(t * TAU * 0.41 + seed * 2 + k)];
+  // Slightly larger idle hand motion so standing characters feel less frozen
+  const idle = (k) => [4.5 * Math.sin(t * TAU * 0.29 + seed + k), 5.5 * Math.sin(t * TAU * 0.37 + seed * 2 + k)];
   // arms swing opposite the legs: the arm on the side of the back foot comes forward
-  const swingArm = (sd) => (walking ? -wa * Math.sin((o.walk + (sd > 0 ? 0.5 : 0)) * TAU + 0.6) : 0);
+  // Stronger opposite-arm swing for more natural walking
+  const swingArm = (sd) => (walking ? -wa * Math.sin((o.walk + (sd > 0 ? 0.5 : 0)) * TAU + 0.6) * 1.25 : 0);
   const rest = (sd) => {
     const i = idle(sd);
     const sw = swingArm(sd);
