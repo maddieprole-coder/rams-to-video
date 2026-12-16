@@ -322,20 +322,32 @@ export function person(ctx, o) {
     if (rec) rec[k] = L;
     const i = idle(sd + 3);
     const here = L ? [L[0] + i[0] * 0.4, L[1] + i[1] * 0.4] : rest(sd);
+    handAtRest[k] = !L;
     if (!got) return here;
     // ease between where the hand was and where it is going (a hand at rest
     // counts as the rest pose now, so the arm swings down and back up smoothly)
     let ax = 0;
     let ay = 0;
     let w = 0;
+    // and how fast it is moving (a weighted slope over the samples), so the
+    // wrist can trail behind a quick move and catch up after it
+    let vx = 0;
+    let vy = 0;
+    let vw = 0;
     for (const g of got) {
       const q = g.r[k] === undefined ? here : g.r[k] ? [g.r[k][0] + i[0] * 0.4, g.r[k][1] + i[1] * 0.4] : rest(sd);
       ax += q[0] * g.w;
       ay += q[1] * g.w;
       w += g.w;
+      vx += g.w * g.dt * (q[0] - here[0]);
+      vy += g.w * g.dt * (q[1] - here[1]);
+      vw += g.w * g.dt * g.dt;
     }
+    if (vw > 0) handVel[k] = [vx / vw, vy / vw];
     return [ax / w, ay / w];
   };
+  const handAtRest = {};
+  const handVel = { hl: [0, 0], hr: [0, 0] };
   const tl = target(o.handL, -1);
   const tr = target(o.handR, 1);
   // shoulders follow the hands a little: they lift when a hand goes up and
@@ -473,8 +485,19 @@ export function person(ctx, o) {
   }
   const gl = Array.isArray(o.gloves) ? o.gloves : [o.gloves, o.gloves];
   const grip = Array.isArray(o.grip) ? o.grip : [o.grip, o.grip];
-  hand(ctx, armL, -1, gl[0] || look.skin, o.fist || grip[0], o.thumbsUp === "L", grip[0]);
-  hand(ctx, armR, 1, gl[1] || look.skin, o.fist || grip[1], o.thumbsUp === "R", grip[1]);
+  // how each hand is held: curled round something (curl), hanging loose at the
+  // side (relax), or open; both are eased like the pose, so a hand closes and
+  // opens over a few frames instead of snapping
+  const state = (sd, k) => {
+    const g = !!(o.fist || grip[sd < 0 ? 0 : 1]);
+    let curl = g ? 1 : 0;
+    let relax = handAtRest[k] && !g ? 1 : 0;
+    if (rec) (rec[k + "c"] = curl), (rec[k + "x"] = relax);
+    if (got) (curl = avgNum(got, k + "c", curl)), (relax = avgNum(got, k + "x", relax));
+    return { curl, relax, vel: handVel[k] };
+  };
+  hand(ctx, armL, -1, gl[0] || look.skin, o.thumbsUp === "L", state(-1, "hl"));
+  hand(ctx, armR, 1, gl[1] || look.skin, o.thumbsUp === "R", state(1, "hr"));
   ctx.restore();
   return hands;
 }
@@ -654,34 +677,58 @@ function digit(ctx, colour, x, y, ang, len, w) {
 
 /**
  * A hand at the end of the forearm, with a palm, four fingers and a thumb.
- * Open: fingers together but each one showing, slightly fanned. grip: the
- * fingers curl round what is held (drawn after the prop, so they wrap over
- * it). fist: closed. thumbUp: a fist with the thumb up.
+ * st.curl 0..1: open to curled round what is held (drawn after the prop, so the
+ * fingers wrap over it). st.relax 0..1: hanging loose, as a hand does at rest:
+ * the wrist lets it drop, it turns side-on to the leg and the fingers fold
+ * loosely together. st.vel: how fast the hand moves; the fingers trail a quick
+ * move a little, as a loose wrist does. thumbUp: a fist with the thumb up.
  */
-function hand(ctx, arm, side, colour, fist, thumbUp, grip) {
+function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, vel: [0, 0] }) {
   const [hx, hy] = arm.H;
-  const ang = thumbUp ? -Math.PI / 2 + side * 0.2 : Math.atan2(arm.H[1] - arm.E[1], arm.H[0] - arm.E[0]);
+  const fore = Math.atan2(arm.H[1] - arm.E[1], arm.H[0] - arm.E[0]);
+  const { curl, relax } = st;
+  // a loose wrist lets the hand hang toward the floor
+  let ang = fore + angDiff(fore, Math.PI / 2) * 0.55 * relax;
+  // drag: the fingertips lag behind the way the hand is moving
+  const v = st.vel || [0, 0];
+  const vp = -v[0] * Math.sin(ang) + v[1] * Math.cos(ang);
+  ang += clamp(-vp / 1400, -0.45, 0.45) * (1 - curl * 0.6);
+  if (thumbUp) ang = -Math.PI / 2 + side * 0.2;
   const knuckle = shade(colour, -7);
   ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(ang);
-  if (grip || fist || thumbUp) {
+  if (thumbUp || curl > 0.6) {
     // palm, then the four curled fingers across the front, then the thumb
     paint(ctx, colour, () => ctx.roundRect(-13, -16, 30, 32, 12), 2.5);
     for (let i = 0; i < 4; i++) paint(ctx, knuckle, () => ctx.roundRect(8, -15 + i * 7.6, 15 - Math.abs(i - 1.5) * 1.6, 7.6, 3.8), 2);
     if (!thumbUp) digit(ctx, colour, -2, -side * 15, side * 0.55, 14, 9);
   } else {
-    // fingers first, so the palm sits over their roots
+    // open, closing as it starts to grip, or loose at the side
+    const c = curl / 0.6; // 0..1 of the way to a grip
     const lens = [15, 19, 18, 14];
-    for (let i = 0; i < 4; i++) digit(ctx, colour, 8, -10.5 + i * 7, (i - 1.5) * 0.07, lens[i], 7.5);
-    paint(ctx, colour, () => ctx.roundRect(-12, -15, 26, 30, 11), 2.5);
-    digit(ctx, colour, 0, -side * 11, -side * 0.85, 13, 9); // thumb
+    const gap = 7 - 3.2 * relax; // loose fingers fall together
+    const turn = -side * (0.28 * relax + 0.5 * c); // and fold in toward the palm
+    for (let i = 0; i < 4; i++) {
+      const len = lens[i] * (1 - 0.25 * relax - 0.45 * c);
+      digit(ctx, colour, 8, (-1.5 + i) * gap, (i - 1.5) * 0.07 * (1 - relax) + turn * (0.6 + i * 0.15), len, 7.5);
+    }
+    // seen side-on when loose, the palm is narrower
+    const pw = 30 - 8 * relax;
+    paint(ctx, colour, () => ctx.roundRect(-12, -pw / 2, 26, pw, 11), 2.5);
+    // the thumb: out to the side when open, resting along the fingers when loose
+    digit(ctx, colour, 0, -side * (11 - 4 * relax), -side * (0.85 - 0.6 * relax - 0.3 * c), 13 - 2 * relax, 9);
   }
   ctx.restore();
   if (thumbUp) {
     // the thumb pointing straight up from the fist
     digit(ctx, colour, hx - side * 4, hy - 12, -Math.PI / 2, 22, 11);
   }
+}
+
+// the signed difference between two angles, in -PI..PI
+function angDiff(a, b) {
+  return Math.atan2(Math.sin(b - a), Math.cos(b - a));
 }
 
 /** A shoe seen from the front: a rounded toe on a lighter sole, turned with the face. */

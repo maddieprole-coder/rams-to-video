@@ -1736,7 +1736,7 @@ export function drawScene(ctx, name, t, variant) {
     } catch {
       /* a sample that fails is left out */
     }
-    samples.push({ map, w: SMOOTH[k][1] });
+    samples.push({ map, w: SMOOTH[k][1], dt: SMOOTH[k][0] });
   }
   const now = new Map();
   poseFilter({ mode: "record", map: now, counts: new Map() });
@@ -1745,7 +1745,7 @@ export function drawScene(ctx, name, t, variant) {
   } catch {
     /* ignore */
   }
-  samples.push({ map: now, w: 5 });
+  samples.push({ map: now, w: 5, dt: 0 });
   poseFilter({ mode: "apply", samples, counts: new Map() });
   try {
     sc.draw(ctx, t, variant);

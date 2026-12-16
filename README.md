@@ -77,6 +77,10 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
 - The voiceover talks to the viewer: "There are five main things that could go
   wrong. Let's take them one at a time." "First up is the biggest risk on this
   job…" "Watch out for…" "The fix: …" "Before you start, put on your PPE…"
+- Hands move like real ones: at rest they hang loose from the wrist, side-on to
+  the leg with the fingers folded together; they close round things and open
+  again over a few frames instead of snapping; and on a quick move the fingers
+  trail a little behind the wrist.
 - Hands have four fingers and a thumb; holding something, the fingers curl round it.
 - Every cable on screen runs to a wall socket (or, when the job says to unplug,
   to a plug lying on the floor): nothing has a loose end.
