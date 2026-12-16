@@ -32,7 +32,7 @@ if (genText) {
   // a strip: the scene at 12 moments, 0.5 s apart from ?from= (default 0)
   const from = +(q.get("from") || 0), step = +(q.get("step") || 0.5);
   const n = +(q.get("n") || 12);
-  for (let i = 0; i < n; i++) drawScene(make(`${one} @ ${(from + i * step).toFixed(1)} s`), one, from + i * step, sceneVariant(0, ""));
+  for (let i = 0; i < n; i++) drawScene(make(`${one} @ ${(from + i * step).toFixed(1)} s`), one, from + i * step, sceneVariant(+(q.get("seed") || 0), q.get("text") || ""));
   document.body.dataset.ready = "1";
 } else {
   const items = SCENE_NAMES.map((name, i) => ({ name, ctx: make(name), v: sceneVariant(i, "use the blue cloth") }));

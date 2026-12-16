@@ -131,6 +131,9 @@ const M = { hip: 250, torso: 205, upper: 110, fore: 108, head: 78 };
  *  lean        -1..1 lean the upper body toward the viewer's left/right (to reach)
  *  gloves      glove colour for both hands, or [left, right] (null = bare)
  *  thumbsUp    "L" or "R": that hand gives a thumbs up
+ *  rolled      "L", "R" or "both": sleeves rolled up to the elbow
+ *  injury      { arm: "L"|"R", kind: "burn"|"cut"|"rash"|"bruise", amt, dressed } on a forearm,
+ *              or { back: "L"|"R", amt } / { ankle: "L"|"R", amt } for a strain or sprain
  *  hold(ctx, h)  draw props held in the hands (called before the hands are drawn)
  */
 export function person(ctx, o) {
@@ -216,6 +219,15 @@ export function person(ctx, o) {
     shoe(ctx, F[0] + sd * 4 + face * 12, F[1], look.shoes || "#2a2d34", face, sd);
     // then the trouser leg, its hem over the top of the shoe
     limb(ctx, [Hp, K, [F[0], F[1] - 26]], 46, sd > 0 ? shade(trousers, -8) : trousers, "butt");
+    if (o.injury && o.injury.ankle === (sd < 0 ? "L" : "R")) {
+      // a swollen ankle: puffy skin above the shoe and a glow
+      paint(ctx, look.skin, () => ctx.ellipse(F[0], F[1] - 30, 30, 16, 0, 0, TAU), 3);
+      ctx.fillStyle = "rgba(220,80,70,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(F[0], F[1] - 30, 24, 11, 0, 0, TAU);
+      ctx.fill();
+      pain(ctx, F[0], F[1] - 30, 70, t, o.injury.amt ?? 1);
+    }
   }
 
   // ---- upper body, leaning about the hips ----
@@ -282,8 +294,11 @@ export function person(ctx, o) {
   ctx.translate(0, hipY + 30);
   ctx.rotate(-lean);
   ctx.translate(0, -hipY - 30);
-  arm(ctx, SL, armL, top);
-  arm(ctx, SR, armR, shade(top, -6));
+  const inj = o.injury || null; // { arm: "L" | "R", kind, amt, dressed } or { back | ankle: "L" | "R", amt }
+  const bareL = (o.rolled === "L" || o.rolled === "both" || (inj && inj.arm === "L")) && look.skin;
+  const bareR = (o.rolled === "R" || o.rolled === "both" || (inj && inj.arm === "R")) && look.skin;
+  arm(ctx, SL, armL, top, bareL);
+  arm(ctx, SR, armR, shade(top, -6), bareR);
   ctx.restore();
   const torsoPath = () => {
     ctx.moveTo(-74, sh + 26);
@@ -367,14 +382,20 @@ export function person(ctx, o) {
   // Second pass: the arms again in front of the body (a hand can cross the
   // chest), leaving out a round area at each shoulder so the joint stays hidden
   // under the torso's own shoulder line.
-  for (const [Sx, A, c] of [[SL, armL, top], [SR, armR, shade(top, -6)]]) {
+  for (const [Sx, A, c, bare, sd] of [[SL, armL, top, bareL, "L"], [SR, armR, shade(top, -6), bareR, "R"]]) {
     ctx.save();
     ctx.beginPath();
     ctx.rect(-3000, -3000, 6000, 6000);
     ctx.arc(Sx[0], Sx[1], 30, 0, TAU);
     ctx.clip("evenodd");
-    arm(ctx, Sx, A, c);
+    arm(ctx, Sx, A, c, bare);
     ctx.restore();
+    if (inj && inj.arm === sd) wound(ctx, A, inj.kind, inj.amt ?? 1, inj.dressed);
+  }
+  // where it hurts: the lower back, or an ankle
+  if (inj && inj.back) {
+    pain(ctx, inj.back === "L" ? -78 : 78, hipY - 20, 120, t, inj.amt ?? 1);
+    pain(ctx, inj.back === "L" ? -78 : 78, hipY - 20, 60, t + 0.3, inj.amt ?? 1);
   }
 
   const hands = { L: toWorld(armL.H), R: toWorld(armR.H), head: anchors.head, ...anchors };
@@ -398,59 +419,189 @@ export function person(ctx, o) {
  * as two rounded strokes (all outlines first, then all fills) so the shoulder
  * and elbow are always smooth round joints with no seams.
  */
-function arm(ctx, S, a, sleeve) {
+function arm(ctx, S, a, sleeve, bare) {
   const { E, H } = a;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+  // bare: the sleeve is rolled up to the elbow, showing the forearm in skin colour
   const segs = [
-    [S, E, 30],
-    [E, H, 30],
+    [S, E, 30, sleeve],
+    [E, H, bare ? 27 : 30, bare || sleeve],
   ];
   for (const pass of [0, 1]) {
-    for (const [P, Q, w] of segs) {
+    for (const [P, Q, w, c] of segs) {
       ctx.beginPath();
       ctx.moveTo(P[0], P[1]);
       ctx.lineTo(Q[0], Q[1]);
       ctx.lineWidth = pass ? w : w + 7;
-      ctx.strokeStyle = pass ? sleeve : line(sleeve);
+      ctx.strokeStyle = pass ? c : line(c);
       ctx.stroke();
     }
+  }
+  if (bare) {
+    // the rolled cuff at the elbow
+    const ang = Math.atan2(H[1] - E[1], H[0] - E[0]);
+    ctx.save();
+    ctx.translate(E[0] + Math.cos(ang) * 10, E[1] + Math.sin(ang) * 10);
+    ctx.rotate(ang);
+    paint(ctx, shade(sleeve, -6), () => ctx.roundRect(-11, -19, 22, 38, 9), 3);
+    ctx.restore();
   }
 }
 
 /**
- * A hand at the end of the forearm, in the flat explainer style: a simple
- * mitten (fingers together) with a thumb. grip: the fingers wrap over what is
- * held (drawn after the prop). fist: closed.
+ * An injury drawn on the forearm, a little below the elbow: kind is "burn"
+ * (red, blistered, with an angry halo), "cut" (a gash with a drop of blood),
+ * "rash" (blotchy irritation from a chemical) or "bruise". amt 0..1 lets it
+ * come up; dressed covers it (a plaster or a dressing).
+ */
+function wound(ctx, a, kind, amt = 1, dressed = false) {
+  if (amt <= 0) return;
+  const { E, H } = a;
+  const ang = Math.atan2(H[1] - E[1], H[0] - E[0]);
+  const u = 0.52;
+  ctx.save();
+  ctx.translate(E[0] + (H[0] - E[0]) * u, E[1] + (H[1] - E[1]) * u);
+  ctx.rotate(ang);
+  ctx.globalAlpha = Math.min(1, amt * 1.4);
+  const k = 0.6 + 0.4 * amt;
+  if (dressed) {
+    if (kind === "cut") {
+      // a fabric plaster with a pad and breathing holes
+      paint(ctx, "#e8c39a", () => ctx.roundRect(-24, -10, 48, 20, 8), 2);
+      paint(ctx, "#f6efe6", () => ctx.roundRect(-9, -8, 18, 16, 3), 0);
+      ctx.fillStyle = "rgba(120,80,40,0.35)";
+      for (const dx of [-17, -13, 13, 17]) for (const dy of [-4, 4]) ctx.fillRect(dx, dy, 2, 2);
+    } else {
+      // a clean dressing wrapped round the forearm
+      paint(ctx, "#f4f6f8", () => ctx.roundRect(-30, -16, 60, 32, 6), 3);
+      ctx.strokeStyle = "#d6dde3";
+      ctx.lineWidth = 2;
+      for (const dx of [-14, 0, 14]) (ctx.beginPath(), ctx.moveTo(dx - 6, -15), ctx.lineTo(dx + 6, 15), ctx.stroke());
+    }
+  } else if (kind === "burn") {
+    // angry halo, raw centre, glossy blisters
+    ctx.fillStyle = "rgba(235,110,95,0.45)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 34 * k, 17 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 24 * k);
+    g.addColorStop(0, "#c2312b");
+    g.addColorStop(0.7, "#de5a48");
+    g.addColorStop(1, "rgba(230,100,85,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 26 * k, 12.5 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (const [bx, by, r] of [[-9, -3, 5.5], [6, 2, 4.5], [14, -4, 3.5]]) {
+      ctx.fillStyle = "#fbe0c4";
+      ctx.strokeStyle = "rgba(160,60,40,0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(bx * k, by * k, r * k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.beginPath();
+      ctx.arc(bx * k - r * 0.35, by * k - r * 0.35, r * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === "cut") {
+    ctx.fillStyle = "rgba(225,110,100,0.4)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 24, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#8f1d1b";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(-18 * k, -3);
+    ctx.quadraticCurveTo(0, 3, 18 * k, -2);
+    ctx.stroke();
+    ctx.strokeStyle = "#d8423a";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    // one drop of blood running down
+    ctx.fillStyle = "#c22a25";
+    ctx.beginPath();
+    ctx.arc(4, 9 + 6 * amt, 3.5, 0, Math.PI * 2);
+    ctx.moveTo(1, 8 + 6 * amt);
+    ctx.lineTo(4, 1);
+    ctx.lineTo(7, 8 + 6 * amt);
+    ctx.fill();
+  } else if (kind === "rash") {
+    for (const [bx, by, r] of [[-16, -4, 7], [-4, 3, 9], [9, -5, 6], [18, 4, 7], [2, -8, 4], [-12, 7, 5]]) {
+      ctx.fillStyle = "rgba(214,70,60,0.55)";
+      ctx.beginPath();
+      ctx.arc(bx, by, r * k, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === "bruise") {
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 22 * k);
+    g.addColorStop(0, "rgba(90,60,140,0.85)");
+    g.addColorStop(0.6, "rgba(110,80,150,0.55)");
+    g.addColorStop(1, "rgba(160,150,90,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 24 * k, 13 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** A pulsing glow where something hurts (a strained back, a sprained ankle). */
+function pain(ctx, x, y, r, t, amt = 1) {
+  if (amt <= 0) return;
+  const p = 0.65 + 0.35 * Math.sin(t * 5);
+  const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+  g.addColorStop(0, `rgba(225,45,40,${0.8 * p * amt})`);
+  g.addColorStop(0.45, `rgba(240,80,60,${0.45 * p * amt})`);
+  g.addColorStop(1, "rgba(240,90,70,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** A finger or thumb: a rounded capsule from (x, y) at angle ang, length len. */
+function digit(ctx, colour, x, y, ang, len, w) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  paint(ctx, colour, () => ctx.roundRect(-w / 2, -w / 2, len + w, w, w / 2), 2.5);
+  ctx.restore();
+}
+
+/**
+ * A hand at the end of the forearm, with a palm, four fingers and a thumb.
+ * Open: fingers together but each one showing, slightly fanned. grip: the
+ * fingers curl round what is held (drawn after the prop, so they wrap over
+ * it). fist: closed. thumbUp: a fist with the thumb up.
  */
 function hand(ctx, arm, side, colour, fist, thumbUp, grip) {
   const [hx, hy] = arm.H;
-  if (thumbUp) {
-    paint(ctx, colour, () => ctx.roundRect(hx - 19, hy - 14, 38, 34, 13), 3);
-    paint(ctx, colour, () => ctx.roundRect(hx - side * 4 - 8, hy - 42, 16, 32, 8), 3);
-    return;
-  }
-  const ang = Math.atan2(arm.H[1] - arm.E[1], arm.H[0] - arm.E[0]);
+  const ang = thumbUp ? -Math.PI / 2 + side * 0.2 : Math.atan2(arm.H[1] - arm.E[1], arm.H[0] - arm.E[0]);
+  const knuckle = shade(colour, -7);
   ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(ang);
-  if (grip || fist) {
-    // a closed hand: one rounded shape, a single soft line where the fingers fold
-    paint(ctx, colour, () => ctx.roundRect(-12, -17, 34, 34, 14), 3);
-    ctx.strokeStyle = line(colour);
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(12, -9);
-    ctx.lineTo(12, 9);
-    ctx.stroke();
-    paint(ctx, colour, () => ctx.ellipse(2, -side * 14, 10, 6, 0, 0, TAU), 3); // thumb
+  if (grip || fist || thumbUp) {
+    // palm, then the four curled fingers across the front, then the thumb
+    paint(ctx, colour, () => ctx.roundRect(-13, -16, 30, 32, 12), 2.5);
+    for (let i = 0; i < 4; i++) paint(ctx, knuckle, () => ctx.roundRect(8, -15 + i * 7.6, 15 - Math.abs(i - 1.5) * 1.6, 7.6, 3.8), 2);
+    if (!thumbUp) digit(ctx, colour, -2, -side * 15, side * 0.55, 14, 9);
   } else {
-    // open hand: fingers together in one rounded mitten
-    paint(ctx, colour, () => ctx.roundRect(-10, -15, 42, 30, 14), 3);
-    paint(ctx, colour, () => ctx.ellipse(4, -side * 15, 11, 6.5, -side * 0.5, 0, TAU), 3); // thumb
+    // fingers first, so the palm sits over their roots
+    const lens = [15, 19, 18, 14];
+    for (let i = 0; i < 4; i++) digit(ctx, colour, 8, -10.5 + i * 7, (i - 1.5) * 0.07, lens[i], 7.5);
+    paint(ctx, colour, () => ctx.roundRect(-12, -15, 26, 30, 11), 2.5);
+    digit(ctx, colour, 0, -side * 11, -side * 0.85, 13, 9); // thumb
   }
   ctx.restore();
+  if (thumbUp) {
+    // the thumb pointing straight up from the fist
+    digit(ctx, colour, hx - side * 4, hy - 12, -Math.PI / 2, 22, 11);
+  }
 }
 
 /** A shoe seen from the front: a rounded toe on a lighter sole, turned with the face. */

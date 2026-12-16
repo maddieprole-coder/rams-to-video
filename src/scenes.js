@@ -88,6 +88,16 @@ export function generatedVariant(seed, text) {
   return { ...sceneVariant(seed, text), plan: planScene(text, seed) };
 }
 
+/** Which injury a sentence is about, so the injury scene shows that one. */
+function injuryKind(text) {
+  const t = text || "";
+  if (/\b(burns?|burnt|scald\w*|hot|steam|kettles?|boiling)\b/i.test(t)) return "burn";
+  if (/\b(dermatitis|irritat\w*|rash\w*|skin|chemical burns?|corrosive)\b/i.test(t)) return "rash";
+  if (/\b(cuts?|lacerat\w*|knife|blades?|broken glass|sharp edges?)\b/i.test(t)) return "cut";
+  if (/\b(sprain\w*|ankles?|slip\w*|trip\w*|falls?)\b/i.test(t)) return "sprain";
+  return "strain";
+}
+
 /** A cloth or bin colour named in the sentence (colour-coded cleaning). */
 function namedColour(text) {
   const m = /\b(red|blue|green|yellow)\b/i.exec(text || "");
@@ -320,6 +330,240 @@ function cleanersTrolley(ctx, x, sack = 0.4) {
   paint(ctx, "#2f6fd6", () => ctx.roundRect(x - 140, F - 230, 40, 70, 8), 3);
   paint(ctx, "#2e9e57", () => ctx.roundRect(x - 92, F - 220, 40, 60, 8), 3);
 }
+
+// ---------- injuries (used by the injury scene) ----------
+
+function kettle(ctx, x, y, t, steam = 1) {
+  P.shadow(ctx, x, y, 130, 0.14);
+  paint(ctx, "#d7dde2", () => ctx.roundRect(x - 50, y - 120, 100, 118, 26), 3);
+  paint(ctx, "#2b2f3a", () => ctx.roundRect(x - 48, y - 14, 96, 14, 5), 2);
+  paint(ctx, "#2b2f3a", () => ctx.roundRect(x + 42, y - 104, 26, 70, 12), 3); // handle
+  paint(ctx, "#c3cad0", () => {
+    ctx.moveTo(x - 44, y - 90);
+    ctx.lineTo(x - 82, y - 116);
+    ctx.lineTo(x - 76, y - 124);
+    ctx.lineTo(x - 40, y - 104);
+    ctx.closePath();
+  }, 3); // spout
+  for (let i = 0; i < 3; i++) {
+    const p = (t * 0.7 + i / 3) % 1;
+    ctx.strokeStyle = `rgba(255,255,255,${0.85 * (1 - p) * steam})`;
+    ctx.lineWidth = 9 - 5 * p;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    const sx = x - 82 - p * 20;
+    const sy = y - 126 - p * 150;
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(sx - 24, sy - 30, sx + 4, sy - 60);
+    ctx.stroke();
+  }
+}
+
+/** Water running from a spout down to y. */
+function water(ctx, spout, y, t) {
+  const g = ctx.createLinearGradient(0, spout[1], 0, y);
+  g.addColorStop(0, "rgba(150,205,240,0.95)");
+  g.addColorStop(1, "rgba(150,205,240,0.6)");
+  ctx.fillStyle = g;
+  ctx.fillRect(spout[0] - 7, spout[1], 14, y - spout[1]);
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  for (let i = 0; i < 3; i++) {
+    const p = (t * 1.8 + i / 3) % 1;
+    ctx.fillRect(spout[0] - 3, spout[1] + p * (y - spout[1]), 3, 14);
+  }
+  for (const dx of [-26, 22]) {
+    ctx.fillStyle = "rgba(150,205,240,0.8)";
+    ctx.beginPath();
+    ctx.arc(spout[0] + dx + 6 * Math.sin(t * 9 + dx), y + 8 + 6 * Math.abs(Math.sin(t * 7 + dx)), 5, 0, TAU);
+    ctx.fill();
+  }
+}
+
+/** A colleague coming in from the side with a first aid kit. */
+function firstAider(ctx, t, v, from, toX, look, opts = {}) {
+  const w = walkAt(Math.max(0, t - from), { x0: 0, speed: 200 });
+  const start = toX + 620;
+  const x = Math.max(toX, start - w.x);
+  person(ctx, {
+    x,
+    y: F + 24,
+    look,
+    t: t + 1,
+    walk: x > toX && t > from ? w.walk : null,
+    walkDir: -1,
+    face: x > toX ? -0.5 : undefined,
+    mood: "worried",
+    handR: [x + 70, 1000],
+    grip: [false, true],
+    hold: (c, h) => P.firstAidKit(c, h.R[0], h.R[1]),
+    ...opts,
+  });
+}
+
+const INJURIES = {
+  burn(ctx, t, v) {
+    // reaching past a boiling kettle: steam burns the forearm; cool it under
+    // cold running water straight away (20 minutes), a colleague helps
+    worktop(ctx, 980);
+    kettle(ctx, 1110, 930, t);
+    // the sink and tap
+    paint(ctx, "#8d98a2", () => ctx.roundRect(1430, 930, 220, 14, 6), 2);
+    limb(ctx, [[1600, 932], [1600, 800], [1560, 800], [1548, 818]], 13, "#b9c2c8");
+    const spout = [1548, 822];
+    const recoil = span(t, 0.55, 0.8);
+    const toSink = span(t, 2.0, 3.0);
+    const x = lerp(880, 1400, toSink);
+    const cooling = t > 3.0;
+    const armAt = cooling ? [spout[0], 905] : t < 0.55 ? [1040 + 10 * Math.sin(t * 6), 900] : lerp([1040, 900], [x + 40, 905], recoil);
+    if (cooling) water(ctx, spout, 905, t);
+    person(ctx, {
+      x,
+      y: F,
+      look: v.look,
+      t,
+      walk: t > 2.0 && t < 3.0 ? walkAt(t - 2.0, { x0: 0, speed: 520 }).walk : null,
+      walkDir: 1,
+      face: t > 2.0 && t < 3.0 ? 0.5 : undefined,
+      mood: t > 0.55 && t < 4 ? "o" : "worried",
+      lookAt: t < 0.55 ? [1110, 840] : cooling ? [spout[0], 900] : armAt,
+      handR: armAt,
+      handL: t > 0.7 && !cooling ? [armAt[0] - 70, armAt[1] + 20] : cooling ? [x - 20, 1000] : null,
+      injury: { arm: "R", kind: "burn", amt: span(t, 0.6, 1.6) },
+      hold: (c, h) => {
+        if (t < 0.55) P.cloth(c, h.R[0], h.R[1], v.colour || "#2f6fd6");
+      },
+    });
+    if (cooling) {
+      water(ctx, [spout[0], 905], 935, t); // running over the arm into the sink
+      P.bubble(ctx, 1560, 560, "20 MIN", P.pop(t, 3.4), 200);
+    }
+    if (t > 1.2) {
+      const w = walkAt(t - 1.2, { x0: 0, speed: 200 });
+      const cx = Math.min(1080, 200 + w.x);
+      person(ctx, { x: cx, y: F + 24, look: v.look2, t: t + 1, walk: cx < 1080 ? w.walk : null, walkDir: 1, face: cx < 1080 ? 0.5 : undefined, mood: "worried", talk: t > 3.4, lookAt: [x, 760], handR: t > 3.2 ? [cx + 140, 930] : null });
+    }
+  },
+
+  cut(ctx, t, v) {
+    // a bare hand into a bin with broken glass in it: a cut on the forearm,
+    // pressure, then a plaster from the first aid kit; gloves next time
+    P.deskBin(ctx, 1100, F + 4);
+    ctx.fillStyle = "rgba(200,230,245,0.9)";
+    ctx.strokeStyle = "#7fa6bd";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(1080, F - 150);
+    ctx.lineTo(1100, F - 196);
+    ctx.lineTo(1116, F - 150);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    const reach = span(t, 0.1, 0.5) * (1 - span(t, 0.6, 0.85));
+    const dressed = t > 3.8;
+    person(ctx, {
+      x: 900,
+      y: F,
+      look: v.look,
+      t,
+      crouch: 0.35 * reach + 0.1,
+      mood: t > 0.6 && t < 3.8 ? "o" : "worried",
+      lookAt: t < 0.6 ? [1100, F - 160] : [960, 960],
+      rolled: "R",
+      handR: t < 0.85 ? lerp([980, 1010], [1090, F - 170], reach) : [990, 940],
+      handL: t > 0.9 && t < 3.6 ? [960, 935] : t >= 3.6 ? [830, 1000] : null,
+      injury: { arm: "R", kind: "cut", amt: span(t, 0.6, 1.2), dressed },
+    });
+    firstAider(ctx, t, v, 1.4, 1240, v.look2, {
+      handL: t > 3.0 && t < 3.9 ? [1010, 930] : null,
+      lookAt: [990, 940],
+    });
+    P.tick(ctx, 1240, 560, P.pop(t, 4.2));
+  },
+
+  rash(ctx, t, v) {
+    // spraying without gloves, sleeves up: the skin goes red and itchy; rinse
+    // it under running water, then gloves on
+    const spout = vanity(ctx, 1200);
+    const rinse = t > 2.6 && t < 4.6;
+    const gloves = t > 4.9;
+    const x = lerp(900, 1240, span(t, 1.9, 2.6));
+    person(ctx, {
+      x,
+      y: F,
+      look: v.look,
+      t,
+      walk: t > 1.9 && t < 2.6 ? walkAt(t - 1.9, { x0: 0, speed: 480 }).walk : null,
+      walkDir: 1,
+      mood: t > 1.0 && t < 4.6 ? "worried" : "smile",
+      lookAt: rinse ? [spout[0], 940] : t < 1.0 ? [1150, 860] : [x + 30, 920],
+      rolled: "both",
+      gloves: gloves ? NITRILE : null,
+      handR: t < 1.0 ? [x + 90, 860] : rinse ? [spout[0] + 10, 920] : gloves ? null : [x + 50, 930],
+      handL: t > 1.0 && t < 1.9 ? [x + 40 + 12 * Math.sin(t * 16), 945] : rinse ? [spout[0] - 50, 935] : gloves ? null : null,
+      injury: { arm: "R", kind: "rash", amt: span(t, 0.7, 1.6) * (1 - 0.6 * span(t, 3.0, 4.6)) },
+      hold: (c, h) => {
+        if (t < 1.0) {
+          P.sprayBottle(c, h.R[0], h.R[1] - 10, 0.3, v.colour || "#2f6fd6", 0.9);
+          P.mist(c, h.R[0] + 40, h.R[1] - 40, 1, t, 0.7);
+        }
+      },
+    });
+    if (rinse) water(ctx, spout, 935, t);
+    P.tick(ctx, 1500, 560, P.pop(t, 5.1));
+  },
+
+  sprain(ctx, t, v) {
+    // a slip on a wet floor: sitting down, a swollen ankle; a colleague brings
+    // the first aid kit and a cold pack
+    P.wetPatch(ctx, 820, F + 10, 420, 1);
+    P.wetFloorSign(ctx, 420, F + 10, 1);
+    person(ctx, {
+      x: 820,
+      y: F,
+      look: v.look,
+      t,
+      sit: true,
+      mood: "worried",
+      tilt: 0.05,
+      lookAt: [940, 1220],
+      handL: [880, 1150],
+      handR: t > 3.4 ? [960, 1210] : [990, 1200],
+      injury: { ankle: "R", amt: span(t, 0.3, 1.2) },
+      hold: (c, h) => {
+        if (t > 3.4) paint(c, "#7fc3f0", () => c.roundRect(h.R[0] - 30, h.R[1] - 26, 60, 40, 10), 3); // cold pack
+      },
+    });
+    firstAider(ctx, t, v, 0.8, 1200, v.look2, { crouch: span(t, 2.4, 3.0) * 0.6, handL: t > 3.0 && t < 3.5 ? [990, 1150] : null, lookAt: [960, 1220] });
+  },
+
+  strain(ctx, t, v) {
+    // lifting a heavy box with a bent back: the lower back goes; a hand to
+    // the back, then a colleague brings a trolley for the rest
+    P.cardboardBox(ctx, 1080, F + 10, 200, 150);
+    const wince = 0.06 * Math.sin(t * 2.2);
+    person(ctx, {
+      x: 880,
+      y: F,
+      look: v.look,
+      t,
+      crouch: 0.15,
+      lean: -0.25 + wince,
+      mood: "worried",
+      lookAt: [700, 700],
+      handL: [800, 990],
+      // a hand pressed to the small of the back
+      handR: [972, 1035],
+      fist: false,
+      injury: { back: "R", amt: span(t, 0.2, 1.0) },
+    });
+    if (t > 1.2) {
+      const w = walkAt(Math.max(0, t - 1.2), { x0: 0, speed: 180 });
+      const x = Math.max(1560, 2040 - w.x);
+      P.trolley(ctx, x - 230, F + 24);
+      person(ctx, { x, y: F + 24, look: v.look2, t, walk: x > 1560 ? w.walk : null, walkDir: -1, face: -0.5, lookAt: [880, 760], mood: "smile", talk: x <= 1560, handL: [x - 100, 960], grip: [true, false] });
+    }
+  },
+};
 
 // ---------- the scenes ----------
 // Each scene: bg, optional zoom, draw(ctx, t, v). v = { look, look2, colour }.
@@ -1315,50 +1559,11 @@ const SCENES = {
   },
 
   injury: {
-    bg: "openoffice",
+    bg: (v) => ({ burn: "kitchen", rash: "washroom", cut: "openoffice", sprain: "corridor", strain: "openoffice" })[v.injury || "strain"],
     draw(ctx, t, v) {
-      // what happens if the controls are not followed: a strained back
-      P.cardboardBox(ctx, 1150, F + 10, 200, 150);
-      const wince = 0.06 * Math.sin(t * 2.2);
-      person(ctx, {
-        x: 880,
-        y: F,
-        look: v.look,
-        t,
-        crouch: 0.15,
-        lean: -0.25 + wince,
-        mood: "worried",
-        lookAt: [700, 700],
-        handL: [800, 990],
-        handR: [960, 995],
-      });
-      ctx.strokeStyle = "#d6332f";
-      ctx.lineWidth = 6;
-      ctx.lineCap = "round";
-      for (let i = 0; i < 3; i++) {
-        ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6 + i);
-        ctx.beginPath();
-        ctx.moveTo(1000 + i * 8, 900 + i * 30);
-        ctx.lineTo(1040 + i * 8, 890 + i * 30);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-      if (t > 1.2) {
-        const w = walkAt(Math.max(0, t - 1.2), { x0: 0, speed: 180 });
-        const x = Math.max(1330, 1800 - w.x);
-        person(ctx, {
-          x,
-          y: F + 20,
-          look: v.look2,
-          t,
-          walk: x > 1330 ? w.walk : null,
-          face: -0.5,
-          lookAt: [880, 760],
-          mood: "worried",
-          handR: [x + 60, 990],
-          hold: (c, h) => P.firstAidKit(c, h.R[0], h.R[1]),
-        });
-      }
+      // what happens if the controls are not followed, shown as the injury it
+      // would be, and the right first aid for it
+      INJURIES[v.injury || "strain"](ctx, t, v);
     },
   },
 
@@ -1485,7 +1690,7 @@ export function cast(seed) {
 }
 
 export function sceneVariant(seed, text) {
-  return { ...cast(seed), colour: namedColour(text) };
+  return { ...cast(seed), colour: namedColour(text), injury: injuryKind(text) };
 }
 
 /**
@@ -1497,13 +1702,14 @@ const GENERATED = { zoom: 1.2 };
 
 export function drawScene(ctx, name, t, variant) {
   const sc = name === "gen" && variant.plan ? { ...GENERATED, bg: variant.plan.bg, draw: (c, tt, v) => drawPlan(c, tt, v.plan, v, KIT) } : SCENES[name] || SCENES.briefing;
+  const bg = typeof sc.bg === "function" ? sc.bg(variant) : sc.bg;
   ctx.save();
   const shot = [1, 0.92, 1.08][variant.shot || 0];
   const z = (sc.zoom ?? 1.25) * shot + 0.04 * easeOut(t / 6);
   ctx.translate(W / 2, H * 0.97);
   ctx.scale(z, z);
   ctx.translate(-W / 2, -H * 0.97);
-  ctx.drawImage(background(sc.bg), 0, 0);
+  ctx.drawImage(background(bg), 0, 0);
   sc.draw(ctx, t, variant);
   ctx.restore();
 }

@@ -61,6 +61,11 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
   they turn to camera and explain with natural hand gestures instead of freezing.
 - Walking: planted feet don't slide, the knee bends as the leg swings through, the
   body rises and falls with each step and the arms swing against the legs.
+- Injuries are drawn on the body: a blistered burn on a bare forearm (cooled under
+  running water), a cut (pressure, then a plaster), a chemical rash (rinsed, then
+  gloves), a swollen ankle (a cold pack) or a strained back (a glow where it hurts,
+  a hand pressed to it). The injury scene shows the one the line is about.
+- Hands have four fingers and a thumb; holding something, the fingers curl round it.
 - Every cable on screen runs to a wall socket (or, when the job says to unplug,
   to a plug lying on the floor): nothing has a loose end.
 - A *Stop* button for each video, and the *Stop after declaration* setting is now saved.
