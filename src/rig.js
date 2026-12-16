@@ -674,12 +674,11 @@ function digit(ctx, colour, x, y, ang, len, w) {
   ctx.rotate(ang);
   paint(ctx, colour, () => {
     ctx.beginPath();
-    ctx.moveTo(-w * 0.5, 0);
-    ctx.lineTo(-w * 0.32, len * 0.85);
-    ctx.quadraticCurveTo(0, len + w * 0.25, w * 0.32, len * 0.85);
-    ctx.lineTo(w * 0.5, 0);
+    ctx.moveTo(-w * 0.45, 0);
+    ctx.bezierCurveTo(-w * 0.42, len * 0.45, -w * 0.34, len * 0.88, 0, len + w * 0.22);
+    ctx.bezierCurveTo(w * 0.34, len * 0.88, w * 0.42, len * 0.45, w * 0.45, 0);
     ctx.closePath();
-  }, 2.0);
+  }, 2.1);
   ctx.restore();
 }
 
@@ -688,69 +687,76 @@ function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, vel: [0
   const fore = Math.atan2(arm.H[1] - arm.E[1], arm.H[0] - arm.E[0]);
   const { curl, relax } = st;
 
-  let ang = fore + angDiff(fore, Math.PI / 2) * 0.65 * relax;
+  let ang = fore + angDiff(fore, Math.PI / 2) * 0.5 * relax * (1 - curl * 0.6);
 
   const v = st.vel || [0, 0];
   const vp = -v[0] * Math.sin(ang) + v[1] * Math.cos(ang);
-  ang += clamp(-vp / 1500, -0.38, 0.38) * (1 - curl * 0.5);
+  ang += clamp(-vp / 1600, -0.32, 0.32) * (1 - curl * 0.5);
 
-  if (thumbUp) ang = -Math.PI / 2 + side * 0.15;
+  if (thumbUp) ang = -Math.PI / 2 + side * 0.12;
 
-  const knuckle = shade(colour, -9);
   ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(ang);
 
-  if (thumbUp || curl > 0.5) {
+  if (thumbUp) {
     paint(ctx, colour, () => {
       ctx.beginPath();
-      ctx.ellipse(1, 1, 15, 17, 0, 0, TAU);
+      ctx.roundRect(-8, -13, 22, 26, 11);
+    }, 2.2);
+    digit(ctx, colour, 2, -side * 10, -Math.PI / 2 + side * 0.1, 18, 8.5);
+    ctx.restore();
+    return;
+  }
+
+  if (curl > 0.5) {
+    paint(ctx, colour, () => {
+      ctx.beginPath();
+      ctx.roundRect(-7, -13, 24, 26, 11);
     }, 2.2);
 
-    paint(ctx, knuckle, () => {
-      ctx.beginPath();
-      ctx.roundRect(5, -13, 17, 26, 8);
-    }, 2);
+    ctx.strokeStyle = shade(colour, -20);
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(8, -7);
+    ctx.lineTo(8, 7);
+    ctx.stroke();
 
-    for (let i = 0; i < 4; i++) {
-      paint(ctx, shade(colour, -16), () => {
-        ctx.beginPath();
-        ctx.ellipse(13, -10 + i * 6.8, 4.8, 2.8, 0, 0, TAU);
-      }, 0);
-    }
-
-    if (!thumbUp) {
-      digit(ctx, colour, -5, -side * 12, side * 0.75, 14, 8);
-    }
+    digit(ctx, colour, 1, side * 8, side * 0.45, 12, 7.5);
   } else {
     const c = clamp(curl * 2, 0, 1);
     const r = relax;
 
-    const pw = 26 - 8 * r;
+    const palmW = 20 - 5 * r;
+    const palmH = 22 - 3 * r;
     paint(ctx, colour, () => {
       ctx.beginPath();
-      ctx.ellipse(1, 0, pw * 0.46, 11 - 2 * r, 0, 0, TAU);
+      ctx.roundRect(-palmW * 0.45, -palmH * 0.5, palmW, palmH, 9);
     }, 2.2);
 
-    const lens = [16, 19, 18, 14.5];
-    const gap = 6.5 - 2.5 * r;
-    const foldIn = -side * (0.2 * r + 0.45 * c);
+    const lens = [14.5, 17, 16, 13];
+    const spreadBase = [-0.2, -0.06, 0.08, 0.22];
+    const yOffsets = [-7.5, -2.5, 2.5, 7.5];
 
     for (let i = 0; i < 4; i++) {
-      const len = lens[i] * (1 - 0.2 * r - 0.4 * c);
-      const spread = (i - 1.5) * 0.085 * (1 - r * 0.65);
-      digit(ctx, colour, 8.5, (-1.5 + i) * gap, spread + foldIn * (0.5 + i * 0.13), len, 6.8);
+      const len = lens[i] * (1 - 0.15 * r - 0.35 * c);
+      const angDigit = spreadBase[i] * (1 - 0.45 * r) - side * (0.15 * r + 0.35 * c);
+      digit(ctx, colour, palmW * 0.42, yOffsets[i] * (1 - 0.22 * r), angDigit, len, 6.4);
     }
 
-    const tAng = -side * (0.9 - 0.5 * r - 0.35 * c);
-    digit(ctx, colour, -2, -side * (11 - 3 * r), tAng, 13.5 - 2 * r, 8);
+    digit(
+      ctx,
+      colour,
+      1,
+      -side * (palmH * 0.45),
+      -side * (0.75 - 0.35 * r - 0.25 * c),
+      12.5 - 1.5 * r,
+      7.2
+    );
   }
 
   ctx.restore();
-
-  if (thumbUp) {
-    digit(ctx, colour, hx - side * 2, hy - 13, -Math.PI / 2 + side * 0.08, 19, 9.5);
-  }
 }
 
 function angDiff(a, b) {
@@ -968,6 +974,99 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
       paint(ctx, "#f2c230", () => ctx.roundRect(sd * (R - 2) - 17 - face * 9, -15, 34, 48, 13), 3.5);
     }
   }
+}
+
+/**
+ * Draws a 2D Numatic Henry-style canister vacuum standing on the floor at (x, y).
+ * Options: x, y (floor contact), s (scale), hoseDir (-1 left, 1 right).
+ */
+export function drawHenryVacuum(ctx, { x, y, s = 1, hoseDir = -1 } = {}) {
+  const red = "#d92b2b";
+  const black = "#23272e";
+  const metal = "#b8c0c8";
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+
+  ctx.fillStyle = "rgba(20,30,50,0.18)";
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 62, 11, 0, 0, TAU);
+  ctx.fill();
+
+  paint(ctx, shade(red, -14), () => {
+    ctx.roundRect(-48, -18, 96, 14, 7);
+  }, 2.6);
+  for (const wx of [-32, 0, 32]) {
+    paint(ctx, black, () => {
+      ctx.arc(wx, -4, 7, 0, TAU);
+    }, 2.2);
+  }
+
+  paint(ctx, red, () => {
+    ctx.roundRect(-44, -84, 88, 70, 14);
+  }, 2.8);
+
+  const faceX = hoseDir * 4;
+  for (const ex of [-18, 18]) {
+    paint(ctx, "#ffffff", () => {
+      ctx.arc(faceX + ex, -56, 8.5, 0, TAU);
+    }, 2);
+    paint(ctx, black, () => {
+      ctx.arc(faceX + ex + hoseDir * 2, -55, 4, 0, TAU);
+    }, 0);
+  }
+  ctx.strokeStyle = black;
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(faceX, -48, 15, 0.2 * Math.PI, 0.8 * Math.PI);
+  ctx.stroke();
+
+  paint(ctx, black, () => {
+    ctx.moveTo(-46, -82);
+    ctx.quadraticCurveTo(-46, -118, 0, -118);
+    ctx.quadraticCurveTo(46, -118, 46, -82);
+    ctx.closePath();
+  }, 2.8);
+  paint(ctx, shade(black, 14), () => {
+    ctx.roundRect(-18, -127, 36, 11, 5);
+  }, 2.4);
+
+  const portX = faceX;
+  const portY = -36;
+  const endX = hoseDir * 95;
+  const endY = -12;
+
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = shade(black, -15);
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.moveTo(portX, portY);
+  ctx.bezierCurveTo(portX + hoseDir * 35, portY - 12, endX - hoseDir * 25, endY + 18, endX, endY);
+  ctx.stroke();
+
+  ctx.strokeStyle = black;
+  ctx.lineWidth = 10;
+  ctx.stroke();
+  ctx.restore();
+
+  paint(ctx, black, () => {
+    ctx.arc(portX, portY, 9, 0, TAU);
+  }, 2.4);
+
+  const wandBaseX = -hoseDir * 36;
+  const nozzleX = -hoseDir * 68;
+  paint(ctx, metal, () => {
+    ctx.moveTo(wandBaseX, -96);
+    ctx.lineTo(nozzleX, -6);
+  }, 6);
+  paint(ctx, black, () => {
+    ctx.roundRect(nozzleX - 24, -10, 48, 10, 4);
+  }, 2.4);
+
+  ctx.restore();
 }
 
 /** Where a walker is at time t: position and the leg phase, with the speed matched to the stride. */
