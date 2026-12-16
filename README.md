@@ -70,7 +70,10 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
   snapping, and walking eases into standing.
 - Things are carried the way people carry them: the cleaner steps up to a box or
   bin, squats, lifts it close in front with a hand on each side and sets it down,
-  so arms never reach through it. The trolley is loaded from the open end.
+  so arms never reach through it. To load a trolley or a stack, they step in
+  behind it, lower the box straight down and step back out.
+- Elbows bend in a smooth curve, and arms stay close to the body when the hands
+  are near it (the forearm comes toward the viewer) instead of poking out.
 - The voiceover talks to the viewer: "There are five main things that could go
   wrong. Let's take them one at a time." "First up is the biggest risk on this
   job…" "Watch out for…" "The fix: …" "Before you start, put on your PPE…"

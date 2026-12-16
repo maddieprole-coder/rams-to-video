@@ -866,39 +866,38 @@ const SCENES = {
   lifting: {
     bg: "openoffice",
     draw(ctx, t, v) {
-      // bend the knees not the back, hold the load close, and use the trolley
-      const T = 6.6;
+      // bend the knees not the back, hold the load close, and use the trolley:
+      // the cleaner steps in behind the trolley and lowers each box straight down
+      const T = 8.4;
       const n = Math.floor(t / T);
       const u = t % T;
-      P.trolley(ctx, 1420, F, true);
-      const onTrolley = Math.min(3, n + (u > 4.5 ? 1 : 0));
-      for (let i = 0; i < onTrolley; i++) P.cardboardBox(ctx, 1380, F - 34 - i * 140, 180, 140);
+      const TX = 1330; // where the boxes stack on the trolley
+      const onTrolley = Math.min(3, n + (u >= 5.2 ? 1 : 0));
       // a delivery waiting on the floor: the next box sits in front of where the cleaner squats
       const left = Math.max(0, 3 - n);
       for (let i = 1; i < left; i++) P.cardboardBox(ctx, 640 - 230 * i, F + 6);
-      const walkOut = walkAt(Math.max(0, u - 2.4), { x0: 0, speed: 200 });
-      const walkBack = walkAt(Math.max(0, u - 4.9), { x0: 0, speed: 220 });
       let x = 640;
       let walking = null;
       let face;
-      if (u > 2.4 && u < 4.0) (x = Math.min(1200, 640 + walkOut.x)), (walking = x < 1200 ? walkOut.walk : null), (face = 0.55);
-      else if (u >= 4.0 && u < 4.9) x = 1200;
-      else if (u >= 4.9) (x = Math.max(640, 1200 - walkBack.x)), (walking = x > 640 ? walkBack.walk : null), (face = -0.55);
-      const crouch = Math.max(span(u, 0.5, 1.2) * (1 - span(u, 1.4, 2.3)), span(u, 4.0, 4.5) * (1 - span(u, 4.6, 4.9)) * 0.6);
-      const carrying = left > 0 && u > 1.2 && u < 4.6;
+      if (u > 2.4 && u < 4.6) (x = lerp(640, TX, span(u, 2.4, 4.6))), (walking = (u - 2.4) * 1.3), (face = 0.55);
+      else if (u >= 4.6 && u < 5.4) x = TX;
+      else if (u >= 5.4 && u < 7.6) (x = lerp(TX, 640, span(u, 5.4, 7.6))), (walking = (u - 5.4) * 1.3), (face = -0.55);
+      const crouch = Math.max(span(u, 0.5, 1.2) * (1 - span(u, 1.4, 2.3)), span(u, 4.6, 5.0) * (1 - span(u, 5.2, 5.5)) * 0.6);
+      const carrying = left > 0 && u > 1.2 && u < 5.2;
       const startY = F + 6;
-      const by = u < 2.3 ? lerp(startY, 1060, span(u, 1.4, 2.3)) : u < 4.0 ? 1060 : lerp(1060, F - 34 - Math.min(2, n) * 140, span(u, 4.0, 4.5));
-      const bx = u < 4.0 ? x : lerp(x, 1380, span(u, 4.0, 4.5));
+      const slot = F - 58 - Math.min(2, n) * 140;
+      const by = u < 2.3 ? lerp(startY, 1060, span(u, 1.4, 2.3)) : u < 4.6 ? 1060 : lerp(1060, slot, span(u, 4.6, 5.1));
+      const bx = x;
       person(ctx, {
         x,
         y: F,
         look: v.look,
         t,
         walk: walking,
+        walkDir: face > 0 ? 1 : -1,
         face,
         crouch,
-        lean: span(u, 3.9, 4.3) * (1 - span(u, 4.5, 4.9)) * 0.6,
-        lookAt: u < 1.4 ? [640, 1100] : u < 4.6 ? [1380, 1000] : [640, 1000],
+        lookAt: u < 1.4 ? [640, 1100] : u < 5.2 ? [TX, 1000] : [640, 1000],
         handL: carrying ? [bx - 84, by - 60] : u < 1.3 && u > 0.5 ? lerp([x - 100, 1010], [x - 94, startY - 60], span(u, 0.5, 1.1)) : null,
         handR: carrying ? [bx + 84, by - 60] : u < 1.3 && u > 0.5 ? lerp([x + 100, 1010], [x + 94, startY - 60], span(u, 0.5, 1.1)) : null,
         grip: carrying,
@@ -908,7 +907,10 @@ const SCENES = {
           else if (left > 0 && u <= 1.2) P.cardboardBox(c, 640, F + 6, 180, 140);
         },
       });
-      P.tick(ctx, 1560, 620, P.pop(u, 4.6));
+      // the trolley stands in front of the cleaner as they load it
+      P.trolley(ctx, 1400, F, true);
+      for (let i = 0; i < onTrolley; i++) P.cardboardBox(ctx, TX, F - 58 - i * 140, 180, 140);
+      P.tick(ctx, 1560, 620, P.pop(u, 5.3));
     },
   },
 
@@ -1621,32 +1623,40 @@ const SCENES = {
         ctx.quadraticCurveTo(340 + i * 110, 800, 320 + i * 110, 760);
         ctx.stroke();
       }
-      const holding = t > 1.0 && t < 3.6;
-      const moved = t >= 3.6;
-      if (t <= 1.0) P.cardboardBox(ctx, 680, F + 10, 200, 150);
-      P.cardboardBox(ctx, 1560, F + 10, 200, 150);
-      if (moved) P.cardboardBox(ctx, 1560, F - 140, 200, 150);
-      P.hazardBadge(ctx, 620, 720, P.pop(t, 0.2) * (1 - span(t, 1.4, 1.7)));
-      const w = walkAt(Math.max(0, t - 1.6), { x0: 0, speed: 200 });
-      const x = t < 1.6 ? 860 : Math.min(1330, 860 + w.x);
-      const walking = t > 1.6 && x < 1330;
-      const crouch = span(t, 0.5, 1.0) * (1 - span(t, 1.1, 1.6)) + span(t, 3.0, 3.4) * (1 - span(t, 3.6, 4.0)) * 0.5;
-      const by = t < 1.6 ? lerp(F + 10, 1050, span(t, 1.1, 1.6)) : t < 3.0 ? 1050 : lerp(1050, F - 140, span(t, 3.0, 3.5));
-      const bx = t < 1.6 ? lerp(680, x, span(t, 1.0, 1.6)) : t < 3.0 ? x : lerp(x, 1560, span(t, 3.0, 3.5));
+      // the cleaner squats right in front of the box, lifts it close, carries it
+      // across, steps in behind the stack and lowers it on top, then steps back out
+      const SX = 1400; // the stack, away from the heater
+      const holding = t > 1.0 && t < 4.9;
+      const moved = t >= 4.9;
+      const back = span(t, 5.2, 5.9);
+      const x = t < 1.6 ? 680 : t < 4.4 ? lerp(680, SX, span(t, 1.6, 4.4)) : lerp(SX, SX - 240, back);
+      const walking = (t > 1.6 && t < 4.4) || (back > 0 && back < 1);
+      const crouch = span(t, 0.5, 1.0) * (1 - span(t, 1.1, 1.6)) + span(t, 4.3, 4.6) * (1 - span(t, 4.9, 5.2)) * 0.5;
+      const top = F - 140;
+      const by = t < 1.6 ? lerp(F + 10, 1050, span(t, 1.1, 1.6)) : t < 4.4 ? 1050 : lerp(1050, top, span(t, 4.4, 4.9));
+      const bx = x;
       person(ctx, {
         x,
         y: F,
         look: v.look,
         t,
-        walk: walking ? w.walk : null,
-        face: walking ? 0.55 : undefined,
+        walk: walking ? (t < 4.4 ? (t - 1.6) * 1.07 : (t - 5.2) * 1.2) : null,
+        walkDir: t < 4.4 ? 1 : -1,
+        face: walking ? (t < 4.4 ? 0.55 : -0.4) : undefined,
         crouch,
-        lookAt: t < 1.4 ? [680, F - 100] : [1560, 1000],
+        lookAt: t < 1.4 ? [680, F - 100] : t < 5.2 ? [SX, 1000] : [620, 800],
         handL: holding ? [bx - 96, by - 75] : t > 0.5 && t <= 1.0 ? [680 - 96, F - 70] : null,
         handR: holding ? [bx + 96, by - 75] : t > 0.5 && t <= 1.0 ? [680 + 96, F - 70] : null,
-        hold: (c) => holding && P.cardboardBox(c, bx, by, 200, 150),
+        grip: holding,
+        hold: (c) => {
+          if (holding) P.cardboardBox(c, bx, by, 200, 150);
+          else if (t <= 1.0) P.cardboardBox(c, 680, F + 10, 200, 150); // on the floor in front of the cleaner
+        },
       });
-      P.tick(ctx, 620, 620, P.pop(t, 3.8));
+      // the stack stands in front of the cleaner as they load it
+      P.cardboardBox(ctx, SX, F + 10, 200, 150);
+      if (moved) P.cardboardBox(ctx, SX, top, 200, 150);
+      P.tick(ctx, 620, 620, P.pop(t, 5.6));
     },
   },
 
@@ -1663,9 +1673,11 @@ const SCENES = {
         t: t + 0.6,
         tabard: false,
         lookAt: signing ? [1000, 900] : [820, 720],
-        handL: [1080, 920],
+        // the board is held out by its bottom corner, so the arm and gripping hand show beside it
+        handL: [1045, 990],
+        grip: [true, false],
         mood: "happy",
-        hold: (c, h) => P.clipboard(c, h.L[0] - 40, h.L[1] - 30, signing ? 3 : 4, 0.15, 0.95),
+        hold: (c, h) => P.clipboard(c, h.L[0] - 52, h.L[1] - 70, signing ? 3 : 4, 0.12, 0.95),
       });
       person(ctx, {
         x: 820,

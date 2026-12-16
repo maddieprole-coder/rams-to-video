@@ -85,9 +85,10 @@ function ik(S, P, a, b, side) {
   // A hand close to the shoulder is reached by bringing the forearm toward the
   // viewer, not by sticking the elbow out sideways: shorten (foreshorten) the
   // bones so the arm only bends as much as it would seen from the front.
-  const relaxed = (a + b) * 0.86;
+  // (kept to a gentle bend, so an elbow never sticks out in a sharp point)
+  const relaxed = (a + b) * 0.93;
   if (d < relaxed) {
-    const k = clamp(d / relaxed, 0.5, 1);
+    const k = clamp(d / relaxed, 0.35, 1);
     a *= k;
     b *= k;
   }
@@ -488,17 +489,32 @@ function arm(ctx, S, a, sleeve, bare) {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   // bare: the sleeve is rolled up to the elbow, showing the forearm in skin colour
-  const segs = [
-    [S, E, 30, sleeve],
-    [E, H, bare ? 27 : 30, bare || sleeve],
-  ];
+  // The elbow is a curve, not a corner: the stroke leaves the upper arm a
+  // little before the elbow and joins the forearm a little after it.
+  const ua = Math.hypot(E[0] - S[0], E[1] - S[1]) || 1;
+  const fa = Math.hypot(H[0] - E[0], H[1] - E[1]) || 1;
+  const r = Math.min(26, ua * 0.35, fa * 0.35);
+  const A1 = [E[0] + ((S[0] - E[0]) * r) / ua, E[1] + ((S[1] - E[1]) * r) / ua];
+  const B1 = [E[0] + ((H[0] - E[0]) * r) / fa, E[1] + ((H[1] - E[1]) * r) / fa];
+  const whole = () => {
+    ctx.beginPath();
+    ctx.moveTo(S[0], S[1]);
+    ctx.lineTo(A1[0], A1[1]);
+    ctx.quadraticCurveTo(E[0], E[1], B1[0], B1[1]);
+    ctx.lineTo(H[0], H[1]);
+  };
   for (const pass of [0, 1]) {
-    for (const [P, Q, w, c] of segs) {
+    ctx.lineWidth = pass ? 30 : 37;
+    ctx.strokeStyle = pass ? sleeve : line(sleeve);
+    whole();
+    ctx.stroke();
+    if (bare) {
+      // the forearm below the cuff, in skin
+      ctx.lineWidth = pass ? 27 : 34;
+      ctx.strokeStyle = pass ? bare : line(bare);
       ctx.beginPath();
-      ctx.moveTo(P[0], P[1]);
-      ctx.lineTo(Q[0], Q[1]);
-      ctx.lineWidth = pass ? w : w + 7;
-      ctx.strokeStyle = pass ? c : line(c);
+      ctx.moveTo(B1[0], B1[1]);
+      ctx.lineTo(H[0], H[1]);
       ctx.stroke();
     }
   }

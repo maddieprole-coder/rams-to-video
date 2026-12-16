@@ -137,7 +137,8 @@ export function drawPlan(ctx, t, plan, v, kit) {
   const badgeY = F - 420;
 
   // background context: something else the sentence mentions
-  for (const k of plan.extras) equipment(ctx, k, extraX, 1, true);
+  // (the trolley is part of the carry itself, so it is not drawn twice)
+  for (const k of plan.extras) if (!(k === "trolley" && plan.action === "carry")) equipment(ctx, k, extraX, 1, true);
   if (plan.wet || plan.main === "mop") P.wetPatch(ctx, mx, F + 10, 380, plan.action === "clean" ? 1 - 0.7 * span(u, 0, doneAt) : 1);
 
   const look = v.look;
@@ -188,35 +189,39 @@ export function drawPlan(ctx, t, plan, v, kit) {
     }
 
     case "carry": {
-      // carry it close to the body, both hands, to the trolley; put it on, then push it away
-      const tx = side < 0 ? 1520 : 400; // the trolley
+      // carry it close to the body, both hands, to the trolley; step in behind
+      // the trolley, lower it straight down onto the deck, then step back out
+      const tx = side < 0 ? 1350 : 570; // the trolley, in from the edge of the shot
       const standX = tx + side * 250;
-      P.trolley(ctx, tx, F);
-      const cw = walkAt(t, { x0: 0, speed: 150 });
-      const dist = Math.abs(startX - standX);
-      const cx = startX - side * Math.min(cw.x, dist);
-      const arrive = dist / 150;
+      const cw = walkAt(t, { x0: 0, speed: 200 });
+      const dist = Math.abs(startX - tx);
+      const arrive = dist / 200;
       const v2 = t - arrive; // time since reaching the trolley
       const moving = v2 < 0;
       const lower = span(v2, 0.1, 0.8);
       const onTrolley = v2 > 0.8;
-      const bx = moving ? cx : lerp(cx, tx, lower);
-      const by = moving ? 1070 : lerp(1070, F - 34, lower);
-      if (onTrolley) P.cardboardBox(ctx, tx, F - 34, 180 * 0.9, 140 * 0.9);
-      explainAfter = arrive + 1.6;
+      const back = span(v2, 1.0, 1.9); // stepping back out from behind the trolley
+      const cx = moving ? startX - side * cw.x : lerp(tx, standX, back);
+      const bx = moving ? cx : tx;
+      const by = moving ? 1070 : lerp(1070, F - 58, lower);
+      explainAfter = arrive + 2.4;
       person(ctx, {
         ...base,
         x: cx,
-        walk: moving ? cw.walk : null,
+        walk: moving ? cw.walk : back > 0 && back < 1 ? v2 * 1.2 : null,
+        walkDir: moving ? -side : side,
         face: moving ? -side * 0.5 : -side * 0.3,
         crouch: span(v2, 0.1, 0.6) * 0.5 * (1 - span(v2, 0.9, 1.3)),
         mood: "smile",
-        handL: onTrolley ? null : [bx - 84, by - 60],
-        handR: onTrolley ? null : [bx + 84, by - 60],
+        handL: onTrolley ? null : [bx - 76, by - 56],
+        handR: onTrolley ? null : [bx + 76, by - 56],
         grip: [true, true],
         hold: (c) => !onTrolley && P.cardboardBox(c, bx, by, 180 * 0.9, 140 * 0.9),
       });
-      P.tick(ctx, tx, 640, P.pop(v2, 1.0));
+      // the trolley is in front of the cleaner, so it is drawn after them
+      P.trolley(ctx, tx, F, side < 0);
+      if (onTrolley) P.cardboardBox(ctx, tx, F - 58, 180 * 0.9, 140 * 0.9);
+      P.tick(ctx, tx, 900, P.pop(v2, 1.9)); // over the loaded box, once the cleaner has stepped out
       return;
     }
 
@@ -313,7 +318,6 @@ export function drawPlan(ctx, t, plan, v, kit) {
       const carried = u > 0.95 && u < 3.7;
       const placed = u >= 3.7;
       if (!carried && !placed) equipment(ctx, plan.main, mx, 1);
-      if (placed) equipment(ctx, plan.main, moveTo, 1);
       const restX = moveTo - side * 230;
       const px = u < 0 ? x : u < 0.8 ? lerp(stop, mx, span(u, 0, 0.8)) : u < 3.9 ? carryX : lerp(moveTo, restX, span(u, 3.9, 4.6));
       const stepping = (u > 0 && u < 0.8) || (u > 1.6 && u < 3.4) || (u > 3.9 && u < 4.6);
@@ -332,6 +336,7 @@ export function drawPlan(ctx, t, plan, v, kit) {
         grip: carried,
         hold: (c) => carried && equipment(c, plan.main, carryX, 0.9, false, bottom),
       });
+      if (placed) equipment(ctx, plan.main, moveTo, 1); // set down in front of the cleaner, who then steps aside
       P.hazardBadge(ctx, mx, badgeY, P.pop(t, 0.6) * (1 - span(u, 0.8, 1.1)));
       P.tick(ctx, moveTo, badgeY, P.pop(u, 3.8));
       if (plan.other === "public" && u > 4.2) passer(ctx, u - 4.2, kit, side);
