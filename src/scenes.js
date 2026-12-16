@@ -61,11 +61,10 @@ function match(text) {
  * low-noise equipment", so the part before the colon (the hazard) decides first.
  */
 export function pickScene(text) {
-  if (/^This video\b/i.test(text)) return null; // the intro keeps the opening scene
+  if (/^This video\b/i.test(text)) return null;
   const colon = text.indexOf(":");
   if (colon > 0 && colon < 70) {
     const hit = match(text.slice(0, colon));
-    // a hazard that is only "an injury" says little to show: the control after the colon is better
     if (hit === "injury") return match(text.slice(colon + 1)) || hit;
     if (hit) return hit;
   }
@@ -111,7 +110,6 @@ const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) 
 const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
 const lerp = (a, b, u) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * u) : a + (b - a) * u);
 
-/** Value at time t from keyframes [[time, value], ...], eased between, held outside. */
 function key(t, keys) {
   if (t <= keys[0][0]) return keys[0][1];
   for (let i = 1; i < keys.length; i++) {
@@ -123,9 +121,7 @@ function key(t, keys) {
   }
   return keys.at(-1)[1];
 }
-/** 0..1 over [a, b], eased. */
 const span = (t, a, b) => easeInOut(clamp01((t - a) / (b - a)));
-/** Time into a repeating cycle that starts at `from`. */
 const cycle = (t, from, period) => (t < from ? 0 : (t - from) % period);
 
 // ---------- people ----------
@@ -136,15 +132,11 @@ const LOOKS = [
   { seed: 3, skin: "#8d5a3b", hair: "#141414", hairStyle: "curly", glasses: false, tabard: "#2a5aa8", top: "#eef1f4", trousers: "#23262e" },
   { seed: 4, skin: "#e9b48f", hair: "#c9a15a", hairStyle: "bob", glasses: true, tabard: "#1f8a8a", top: "#30343f", trousers: "#2b2f3a" },
 ];
-// the supervisor wears a plain shirt, no tabard
 const BOSS = { seed: 9, skin: "#d7a27c", hair: "#3b2a20", hairStyle: "buzz", glasses: false, tabard: "#000000", top: "#3a5068", trousers: "#262a33" };
-// an office worker passing by
 const OFFICE = { seed: 11, skin: "#f0c8a8", hair: "#a0522d", hairStyle: "bob", glasses: false, tabard: "#000000", top: "#c75b5b", trousers: "#3a3f4b" };
 const NITRILE = "#4f86e8";
 
 // ---------- backgrounds (drawn once, then reused) ----------
-// Wall and far furniture only; anything a person touches is drawn in the
-// scene at the person's depth, so hands meet it.
 
 function wallAndFloor(g, wall, floorTop, floorBottom, skirting = "#c9d1d8") {
   const wg = g.createLinearGradient(0, 0, 0, WALL);
@@ -164,7 +156,6 @@ function wallAndFloor(g, wall, floorTop, floorBottom, skirting = "#c9d1d8") {
 }
 
 function deskFar(g, x) {
-  // a desk against the far wall, with a monitor
   paint(g, "#e6e0d4", () => g.roundRect(x, 880, 420, 26, 6), 3);
   for (const dx of [20, 384]) paint(g, "#98a1aa", () => g.roundRect(x + dx, 906, 16, 170, 4), 3);
   paint(g, "#2f3440", () => g.roundRect(x + 130, 720, 200, 130, 10), 3);
@@ -194,11 +185,11 @@ const BACKGROUNDS = {
   },
   kitchen(g) {
     wallAndFloor(g, "#f3efe8", "#b9b2a6", "#cbc5ba");
-    for (let i = 0; i < 4; i++) paint(g, "#ffffff", () => g.roundRect(1040 + i * 200, 230, 190, 230, 8), 3); // wall cupboards
+    for (let i = 0; i < 4; i++) paint(g, "#ffffff", () => g.roundRect(1040 + i * 200, 230, 190, 230, 8), 3);
     g.fillStyle = "#dfe7ec";
-    g.fillRect(1040, 470, 800, 200); // splashback tiles
-    paint(g, "#e2e6ea", () => g.roundRect(120, 320, 250, WALL - 320, 10), 3); // fridge
-    paint(g, "#f5f7f8", () => g.roundRect(520, 380, 220, 150, 10), 3); // notice board
+    g.fillRect(1040, 470, 800, 200);
+    paint(g, "#e2e6ea", () => g.roundRect(120, 320, 250, WALL - 320, 10), 3);
+    paint(g, "#f5f7f8", () => g.roundRect(520, 380, 220, 150, 10), 3);
     g.fillStyle = "#f2c230";
     g.fillRect(540, 400, 80, 60);
   },
@@ -209,20 +200,20 @@ const BACKGROUNDS = {
     for (let y = 0; y < WALL; y += 80) g.beginPath(), g.moveTo(0, y), g.lineTo(W, y), g.stroke();
     for (let x = 0; x < W; x += 80) g.beginPath(), g.moveTo(x, 0), g.lineTo(x, WALL), g.stroke();
     for (const x of [80, 360]) {
-      paint(g, "#8fb3c9", () => g.roundRect(x, 330, 240, WALL - 330, 8), 4); // cubicle doors
+      paint(g, "#8fb3c9", () => g.roundRect(x, 330, 240, WALL - 330, 8), 4);
       paint(g, "#d0dfe8", () => g.arc(x + 206, 700, 10, 0, TAU), 3);
     }
-    paint(g, "#dbeef8", () => g.roundRect(1290, 300, 420, 380, 16), 4); // mirror
+    paint(g, "#dbeef8", () => g.roundRect(1290, 300, 420, 380, 16), 4);
     g.fillStyle = "rgba(255,255,255,0.5)";
     g.fillRect(1330, 330, 40, 300);
   },
   corridor(g) {
     wallAndFloor(g, "#e7ebef", "#8593a1", "#9ba8b4");
     for (const x of [150, 1480]) paint(g, "rgba(190,225,240,0.95)", () => g.roundRect(x, 420, 280, WALL - 420, 6), 4);
-    paint(g, "#d73a32", () => g.roundRect(455, 640, 70, 70, 10), 3); // call point
+    paint(g, "#d73a32", () => g.roundRect(455, 640, 70, 70, 10), 3);
     g.fillStyle = "#fff";
     g.fillRect(470, 655, 40, 40);
-    paint(g, "#1e9b4f", () => g.roundRect(1470, 300, 300, 100, 12), 3); // fire exit sign
+    paint(g, "#1e9b4f", () => g.roundRect(1470, 300, 300, 100, 12), 3);
     g.fillStyle = "#fff";
     g.font = "800 46px 'Segoe UI', Arial, sans-serif";
     g.textAlign = "center";
@@ -234,12 +225,11 @@ const BACKGROUNDS = {
     paint(g, "#c3e2f4", () => g.roundRect(1160, 200, 560, 380, 10), 5);
     g.fillStyle = "#c9d1d8";
     g.fillRect(1435, 200, 10, 380);
-    paint(g, "#f5f7f8", () => g.roundRect(200, 330, 300, 200, 8), 3); // notice board
+    paint(g, "#f5f7f8", () => g.roundRect(200, 330, 300, 200, 8), 3);
     g.fillStyle = "#cfd8df";
     for (let i = 0; i < 4; i++) g.fillRect(226, 360 + i * 40, 200 - i * 30, 14);
   },
   binstore(g) {
-    // outside, behind the building: brick wall and paving
     g.fillStyle = "#c97f5d";
     g.fillRect(0, 0, W, WALL);
     g.fillStyle = "#b46e4f";
@@ -256,7 +246,6 @@ const BACKGROUNDS = {
     g.fillRect(0, WALL, W, 12);
   },
   cupboard(g) {
-    // cleaner's store room: shelves of supplies
     wallAndFloor(g, "#e9ecef", "#a3abb2", "#b6bdc3");
     for (const y of [380, 620, 860]) paint(g, "#c7ced5", () => g.roundRect(160, y, 760, 22, 4), 3);
     const items = [
@@ -271,7 +260,7 @@ const BACKGROUNDS = {
       [720, 620, "#8fc6e8"],
     ];
     for (const [x, y, c] of items) paint(g, c, () => g.roundRect(x, y - 110, 80, 110, 10), 3);
-    paint(g, "#ffffff", () => g.roundRect(1150, 300, 420, 300, 8), 3); // COSHH board
+    paint(g, "#ffffff", () => g.roundRect(1150, 300, 420, 300, 8), 3);
     g.fillStyle = "#d6332f";
     g.fillRect(1150, 300, 420, 60);
     g.fillStyle = "#fff";
@@ -296,7 +285,6 @@ function background(name) {
 
 // ---------- furniture at the people's depth ----------
 
-/** Kitchen worktop on the right: top at y 930 from x0 to the edge. */
 function worktop(ctx, x0, top = 930) {
   P.shadow(ctx, x0 + 400, F, 900, 0.12);
   paint(ctx, "#ffffff", () => ctx.roundRect(x0, top + 20, 1000, F - top - 20, 6), 3);
@@ -304,12 +292,11 @@ function worktop(ctx, x0, top = 930) {
   paint(ctx, "#5d6673", () => ctx.roundRect(x0 - 10, top, 1020, 26, 6), 3);
 }
 
-/** Washroom vanity with a basin and tap on the right. Returns the tap's spout point. */
 function vanity(ctx, x0, top = 930) {
   P.shadow(ctx, x0 + 300, F, 700, 0.12);
   paint(ctx, "#d9dee3", () => ctx.roundRect(x0, top + 22, 800, F - top - 22, 6), 3);
   paint(ctx, "#f4f6f8", () => ctx.roundRect(x0 - 10, top, 820, 28, 10), 3);
-  paint(ctx, "#ffffff", () => ctx.ellipse(x0 + 190, top + 6, 120, 24, 0, 0, TAU), 3); // basin
+  paint(ctx, "#ffffff", () => ctx.ellipse(x0 + 190, top + 6, 120, 24, 0, 0, TAU), 3);
   ctx.fillStyle = "#e3edf3";
   ctx.beginPath();
   ctx.ellipse(x0 + 190, top + 8, 100, 16, 0, 0, TAU);
@@ -318,14 +305,13 @@ function vanity(ctx, x0, top = 930) {
   return [x0 + 150, top - 64];
 }
 
-/** The cleaner's trolley: a sack on a hoop on the right, buckets and bottles. */
 function cleanersTrolley(ctx, x, sack = 0.4) {
   P.shadow(ctx, x, F, 360, 0.15);
   paint(ctx, "#f2c230", () => ctx.roundRect(x - 170, F - 60, 340, 30, 8), 3);
   for (const dx of [-140, 140]) paint(ctx, "#2b2f3a", () => ctx.arc(x + dx, F - 16, 16, 0, TAU), 3);
   limb(ctx, [[x - 160, F - 50], [x - 160, F - 360]], 12, "#5d6673");
-  paint(ctx, "#2f3440", () => ctx.roundRect(x - 20, F - 360 + (1 - sack) * 60, 190, 320 - (1 - sack) * 60, 30), 3); // full sack
-  limb(ctx, [[x - 30, F - 360], [x + 180, F - 360]], 12, "#5d6673"); // hoop
+  paint(ctx, "#2f3440", () => ctx.roundRect(x - 20, F - 360 + (1 - sack) * 60, 190, 320 - (1 - sack) * 60, 30), 3);
+  limb(ctx, [[x - 30, F - 360], [x + 180, F - 360]], 12, "#5d6673");
   paint(ctx, "#d6332f", () => ctx.roundRect(x - 150, F - 160, 110, 100, 10), 3);
   paint(ctx, "#2f6fd6", () => ctx.roundRect(x - 140, F - 230, 40, 70, 8), 3);
   paint(ctx, "#2e9e57", () => ctx.roundRect(x - 92, F - 220, 40, 60, 8), 3);
@@ -337,14 +323,14 @@ function kettle(ctx, x, y, t, steam = 1) {
   P.shadow(ctx, x, y, 130, 0.14);
   paint(ctx, "#d7dde2", () => ctx.roundRect(x - 50, y - 120, 100, 118, 26), 3);
   paint(ctx, "#2b2f3a", () => ctx.roundRect(x - 48, y - 14, 96, 14, 5), 2);
-  paint(ctx, "#2b2f3a", () => ctx.roundRect(x + 42, y - 104, 26, 70, 12), 3); // handle
+  paint(ctx, "#2b2f3a", () => ctx.roundRect(x + 42, y - 104, 26, 70, 12), 3);
   paint(ctx, "#c3cad0", () => {
     ctx.moveTo(x - 44, y - 90);
     ctx.lineTo(x - 82, y - 116);
     ctx.lineTo(x - 76, y - 124);
     ctx.lineTo(x - 40, y - 104);
     ctx.closePath();
-  }, 3); // spout
+  }, 3);
   for (let i = 0; i < 3; i++) {
     const p = (t * 0.7 + i / 3) % 1;
     ctx.strokeStyle = `rgba(255,255,255,${0.85 * (1 - p) * steam})`;
@@ -359,7 +345,6 @@ function kettle(ctx, x, y, t, steam = 1) {
   }
 }
 
-/** Water running from a spout down to y. */
 function water(ctx, spout, y, t) {
   const g = ctx.createLinearGradient(0, spout[1], 0, y);
   g.addColorStop(0, "rgba(150,205,240,0.95)");
@@ -379,7 +364,6 @@ function water(ctx, spout, y, t) {
   }
 }
 
-/** A colleague coming in from the side with a first aid kit. */
 function firstAider(ctx, t, v, from, toX, look, opts = {}) {
   const w = walkAt(Math.max(0, t - from), { x0: 0, speed: 200 });
   const start = toX + 620;
@@ -395,6 +379,7 @@ function firstAider(ctx, t, v, from, toX, look, opts = {}) {
     mood: "worried",
     handR: [x + 70, 1000],
     grip: [false, true],
+    fingers: { R: "grip", L: "open" },
     hold: (c, h) => P.firstAidKit(c, h.R[0], h.R[1]),
     ...opts,
   });
@@ -402,11 +387,8 @@ function firstAider(ctx, t, v, from, toX, look, opts = {}) {
 
 const INJURIES = {
   burn(ctx, t, v) {
-    // reaching past a boiling kettle: steam burns the forearm; cool it under
-    // cold running water straight away (20 minutes), a colleague helps
     worktop(ctx, 980);
     kettle(ctx, 1110, 930, t);
-    // the sink and tap
     paint(ctx, "#8d98a2", () => ctx.roundRect(1430, 930, 220, 14, 6), 2);
     limb(ctx, [[1600, 932], [1600, 800], [1560, 800], [1548, 818]], 13, "#b9c2c8");
     const spout = [1548, 822];
@@ -428,25 +410,37 @@ const INJURIES = {
       lookAt: t < 0.55 ? [1110, 840] : cooling ? [spout[0], 900] : armAt,
       handR: armAt,
       handL: t > 0.7 && !cooling ? [armAt[0] - 70, armAt[1] + 20] : cooling ? [x - 20, 1000] : null,
+      fingers: { R: cooling ? "open" : "grip", L: "open" },
       injury: { arm: "R", kind: "burn", amt: span(t, 0.6, 1.6) },
       hold: (c, h) => {
         if (t < 0.55) P.cloth(c, h.R[0], h.R[1], v.colour || "#2f6fd6");
       },
     });
     if (cooling) {
-      water(ctx, [spout[0], 905], 935, t); // running over the arm into the sink
+      water(ctx, [spout[0], 905], 935, t);
       P.bubble(ctx, 1560, 560, "20 MIN", P.pop(t, 3.4), 200);
     }
     if (t > 1.2) {
       const w = walkAt(t - 1.2, { x0: 0, speed: 200 });
       const cx = Math.min(1080, 200 + w.x);
-      person(ctx, { x: cx, y: F + 24, look: v.look2, t: t + 1, walk: cx < 1080 ? w.walk : null, walkDir: 1, face: cx < 1080 ? 0.5 : undefined, mood: "worried", talk: t > 3.4, lookAt: [x, 760], handR: t > 3.2 ? [cx + 140, 930] : null });
+      person(ctx, {
+        x: cx,
+        y: F + 24,
+        look: v.look2,
+        t: t + 1,
+        walk: cx < 1080 ? w.walk : null,
+        walkDir: 1,
+        face: cx < 1080 ? 0.5 : undefined,
+        mood: "worried",
+        talk: t > 3.4,
+        lookAt: [x, 760],
+        handR: t > 3.2 ? [cx + 140, 930] : null,
+        fingers: { R: t > 3.2 ? "point" : "open", L: "open" },
+      });
     }
   },
 
   cut(ctx, t, v) {
-    // a bare hand into a bin with broken glass in it: a cut on the forearm,
-    // pressure, then a plaster from the first aid kit; gloves next time
     P.deskBin(ctx, 1100, F + 4);
     ctx.fillStyle = "rgba(200,230,245,0.9)";
     ctx.strokeStyle = "#7fa6bd";
@@ -471,6 +465,7 @@ const INJURIES = {
       rolled: "R",
       handR: t < 0.85 ? lerp([980, 1010], [1090, F - 170], reach) : [990, 940],
       handL: t > 0.9 && t < 3.6 ? [960, 935] : t >= 3.6 ? [830, 1000] : null,
+      fingers: "open",
       injury: { arm: "R", kind: "cut", amt: span(t, 0.6, 1.2), dressed },
     });
     firstAider(ctx, t, v, 1.4, 1240, v.look2, {
@@ -481,8 +476,6 @@ const INJURIES = {
   },
 
   rash(ctx, t, v) {
-    // spraying without gloves, sleeves up: the skin goes red and itchy; rinse
-    // it under running water, then gloves on
     const spout = vanity(ctx, 1200);
     const rinse = t > 2.6 && t < 4.6;
     const gloves = t > 4.9;
@@ -499,7 +492,8 @@ const INJURIES = {
       rolled: "both",
       gloves: gloves ? NITRILE : null,
       handR: t < 1.0 ? [x + 90, 860] : rinse ? [spout[0] + 10, 920] : gloves ? null : [x + 50, 930],
-      handL: t > 1.0 && t < 1.9 ? [x + 40 + 12 * Math.sin(t * 16), 945] : rinse ? [spout[0] - 50, 935] : gloves ? null : null,
+      handL: t > 1.0 && t < 1.9 ? [x + 40 + 12 * Math.sin(t * 16), 945] : rinse ? [spout[0] - 50, 935] : null,
+      fingers: { R: t < 1.0 ? "grip" : "open", L: "open" },
       injury: { arm: "R", kind: "rash", amt: span(t, 0.7, 1.6) * (1 - 0.6 * span(t, 3.0, 4.6)) },
       hold: (c, h) => {
         if (t < 1.0) {
@@ -513,8 +507,6 @@ const INJURIES = {
   },
 
   sprain(ctx, t, v) {
-    // a slip on a wet floor: sitting down, a swollen ankle; a colleague brings
-    // the first aid kit and a cold pack
     P.wetPatch(ctx, 820, F + 10, 420, 1);
     P.wetFloorSign(ctx, 420, F + 10, 1);
     person(ctx, {
@@ -528,17 +520,16 @@ const INJURIES = {
       lookAt: [940, 1220],
       handL: [880, 1150],
       handR: t > 3.4 ? [960, 1210] : [990, 1200],
+      fingers: "open",
       injury: { ankle: "R", amt: span(t, 0.3, 1.2) },
       hold: (c, h) => {
-        if (t > 3.4) paint(c, "#7fc3f0", () => c.roundRect(h.R[0] - 30, h.R[1] - 26, 60, 40, 10), 3); // cold pack
+        if (t > 3.4) paint(c, "#7fc3f0", () => c.roundRect(h.R[0] - 30, h.R[1] - 26, 60, 40, 10), 3);
       },
     });
     firstAider(ctx, t, v, 0.8, 1200, v.look2, { crouch: span(t, 2.4, 3.0) * 0.6, handL: t > 3.0 && t < 3.5 ? [990, 1150] : null, lookAt: [960, 1220] });
   },
 
   strain(ctx, t, v) {
-    // lifting a heavy box with a bent back: the lower back goes; a hand to
-    // the back, then a colleague brings a trolley for the rest
     P.cardboardBox(ctx, 1080, F + 10, 200, 150);
     const wince = 0.06 * Math.sin(t * 2.2);
     person(ctx, {
@@ -551,8 +542,8 @@ const INJURIES = {
       mood: "worried",
       lookAt: [700, 700],
       handL: [800, 990],
-      // a hand pressed to the small of the back
       handR: [972, 1035],
+      fingers: "open",
       fist: false,
       injury: { back: "R", amt: span(t, 0.2, 1.0) },
     });
@@ -560,21 +551,28 @@ const INJURIES = {
       const w = walkAt(Math.max(0, t - 1.2), { x0: 0, speed: 180 });
       const x = Math.max(1560, 2040 - w.x);
       P.trolley(ctx, x - 230, F + 24);
-      person(ctx, { x, y: F + 24, look: v.look2, t, walk: x > 1560 ? w.walk : null, walkDir: -1, face: -0.5, lookAt: [880, 760], mood: "smile", talk: x <= 1560, handL: [x - 100, 960], grip: [true, false] });
+      person(ctx, { x, y: F + 24, look: v.look2, t, walk: x > 1560 ? w.walk : null, walkDir: -1, face: -0.5, lookAt: [880, 760], mood: "smile", talk: x <= 1560, handL: [x - 100, 960], grip: [true, false], fingers: { L: "grip", R: "open" } });
     }
   },
 };
 
 // ---------- the scenes ----------
-// Each scene: bg, optional zoom, draw(ctx, t, v). v = { look, look2, colour }.
 
 const SCENES = {
   briefing: {
     bg: "openoffice",
     draw(ctx, t, v) {
-      // the supervisor briefs a cleaner before the shift, turn by turn
       const turn = Math.floor(t / 3) % 2;
-      person(ctx, { x: 760, y: F, look: v.look, t, lookAt: [1160, 720], talk: turn === 1, tilt: turn ? 0 : 0.05 * Math.sin(t * 3) });
+      person(ctx, {
+        x: 760,
+        y: F,
+        look: v.look,
+        t,
+        lookAt: [1160, 720],
+        talk: turn === 1,
+        tilt: turn ? 0 : 0.05 * Math.sin(t * 3),
+        fingers: turn === 1 ? { R: "open", L: "open" } : "open",
+      });
       const nod = turn === 1 ? 0.05 * Math.sin(t * 3.4) : 0;
       person(ctx, {
         x: 1160,
@@ -587,6 +585,8 @@ const SCENES = {
         tilt: nod,
         handL: [1100, 930],
         handR: [1230 + 10 * Math.sin(t * 2.2) * (turn === 0), 1000 - 30 * (turn === 0) * Math.max(0, Math.sin(t * 2.2))],
+        grip: [true, false],
+        fingers: { L: "grip", R: turn === 0 ? "point" : "open" },
         hold: (c, h) => P.clipboard(c, h.L[0] + 10, h.L[1] - 50, 2, -0.12),
       });
     },
@@ -595,7 +595,6 @@ const SCENES = {
   wetfloor: {
     bg: "washroom",
     draw(ctx, t, v) {
-      // put the sign out first, then mop in side-to-side strokes; the floor stays wet behind the mop
       P.mopBucket(ctx, 520, F);
       const placed = t > 1.1;
       const walk = walkAt(Math.max(0, t - 1.2), { x0: 0, speed: 170 });
@@ -621,6 +620,8 @@ const SCENES = {
         crouch: t < 1.1 ? span(t, 0.3, 0.8) * 0.4 * (1 - span(t, 0.8, 1.1)) : 0,
         lean: mopping ? 0.4 * ph : 0,
         gloves: NITRILE,
+        grip: mopping || grab > 0.5,
+        fingers: mopping || grab > 0.5 ? "grip" : "open",
         handR: t < 1.1 ? [key(t, [[0, 1330], [0.9, 1410]]), key(t, [[0, 960], [0.8, 940], [1.1, 960]])] : mopping ? along(0.12) : grab > 0 ? lerp([960, 1000], along(0.12), grab) : null,
         handL: mopping ? along(0.42) : grab > 0 ? lerp([840, 1010], along(0.42), grab) : null,
         hold: (c, h) => {
@@ -634,14 +635,14 @@ const SCENES = {
   clutter: {
     bg: "openoffice",
     draw(ctx, t, v) {
-      // a vacuum cable trails across the walkway; the cleaner routes it along the wall before anyone trips
-      P.vacuum(ctx, 1420, F - 40);
+      P.vacuum(ctx, 1420, F - 20);
       const lift = span(t, 1.3, 1.9) * (1 - span(t, 2.6, 3.0));
       const tidy = span(t, 1.9, 2.8);
       const mid = (x) => [x, lerp(F - 6, WALL + 22, tidy) - lift * 120];
       P.mainsLead(ctx, 380, 990, [mid(780), mid(980), [1250, lerp(F - 8, WALL + 30, tidy)]], [1350, F - 90], { floorY: lerp(F - 10, WALL + 20, tidy) });
       P.hazardBadge(ctx, 980, 980, P.pop(t, 0.3) * (1 - span(t, 2.6, 2.9)));
       P.tick(ctx, 1500, 620, P.pop(t, 3.1));
+      const holdingLead = t > 1.0 && t < 3.0;
       person(ctx, {
         x: 880,
         y: F,
@@ -650,10 +651,11 @@ const SCENES = {
         lookAt: t < 3 ? mid(880) : [1700, 900],
         mood: t < 1.3 ? "worried" : "smile",
         crouch: span(t, 0.9, 1.4) * (1 - span(t, 2.7, 3.2)) * 0.9,
-        handL: t > 1.0 && t < 3.0 ? mid(780) : null,
-        handR: t > 1.0 && t < 3.0 ? mid(980) : null,
+        handL: holdingLead ? mid(780) : null,
+        handR: holdingLead ? mid(980) : null,
+        grip: holdingLead,
+        fingers: holdingLead ? "grip" : "open",
       });
-      // an office worker walks through safely once it is clear
       if (t > 3.2) {
         const w = walkAt(t, { x0: 0, t0: 3.2, speed: 190 });
         person(ctx, { x: 1900 - w.x, y: F + 60, s: 1.04, look: OFFICE, t, walk: w.walk, face: -0.6, tabard: false });
@@ -664,7 +666,6 @@ const SCENES = {
   ppe: {
     bg: "cupboard",
     draw(ctx, t, v) {
-      // gloves on one hand at a time (tug the cuff), then goggles over the head
       const gL = t > 0.9;
       const gR = t > 2.3;
       const goggles = t > 3.6;
@@ -697,6 +698,7 @@ const SCENES = {
         goggles,
         handL,
         handR,
+        fingers: t > 4.2 ? { L: "open", R: "thumbsUp" } : "open",
       });
       P.tick(ctx, 1380, 560, P.pop(t, 1.0));
       P.tick(ctx, 1500, 720, P.pop(t, 2.4));
@@ -707,7 +709,6 @@ const SCENES = {
   chemical: {
     bg: "kitchen",
     draw(ctx, t, v) {
-      // read the label, dilute into a trigger spray, spray onto the cloth (not into the air), then wipe
       worktop(ctx, 1150);
       const x = 1030;
       const reading = t < 1.8;
@@ -744,6 +745,8 @@ const SCENES = {
         lookAt: reading ? [1100, 800] : pouring ? [1230, 880] : spraying ? [1230, 880] : [wipeX, 930],
         handL,
         handR,
+        grip: true,
+        fingers: spraying ? { R: "point", L: "grip" } : "grip",
         hold: (ctx2, h) => {
           if (reading) P.concentrate(ctx2, h.R[0] + 10, h.R[1] - 30, 0);
           if (pouring) {
@@ -773,29 +776,26 @@ const SCENES = {
   evacuate: {
     bg: "corridor",
     draw(ctx, t, v) {
-      // the alarm sounds: stop work, leave the vacuum, walk (don't run) to the fire exit
       const flash = Math.floor(t * 2.5) % 2 === 0;
       paint(ctx, flash ? "#ff4b3e" : "#a8322b", () => ctx.roundRect(1080, 440, 70, 46, 12), 3);
       if (flash) P.noiseLines(ctx, 1150, 462, t, 1);
-      P.vacuum(ctx, 620, F - 30);
+      P.vacuum(ctx, 620, F - 20);
       P.mainsLead(ctx, 260, 1000, [[400, F - 6]], [540, F - 110], { floorY: F - 10 });
       const start = 0.9;
       const lead = walkAt(t, { x0: 0, t0: start, speed: 180 });
       const wrap = (d) => ((d % 2400) + 2400) % 2400;
       const x1 = 760 + lead.x > 1700 ? wrap(760 + lead.x - 1700) - 700 : 760 + lead.x;
-      person(ctx, { x: x1, y: F, look: v.look, t, walk: t > start ? lead.walk : null, face: t > start ? 0.55 : undefined, lookAt: t < start ? [1110, 460] : null, mood: t < start ? "o" : "flat" });
+      person(ctx, { x: x1, y: F, look: v.look, t, walk: t > start ? lead.walk : null, face: t > start ? 0.55 : undefined, lookAt: t < start ? [1110, 460] : null, mood: t < start ? "o" : "flat", fingers: "open" });
       const x2 = x1 - 360;
-      person(ctx, { x: x2, y: F + 30, s: 0.97, look: v.look2, t: t + 1, walk: t > start ? lead.walk + 0.3 : null, face: 0.55, mood: "flat" });
+      person(ctx, { x: x2, y: F + 30, s: 0.97, look: v.look2, t: t + 1, walk: t > start ? lead.walk + 0.3 : null, face: 0.55, mood: "flat", fingers: "open" });
     },
   },
 
   phone: {
     bg: "corridor",
     draw(ctx, t, v) {
-      // a colleague has slipped and hurt their ankle: stay with them and call 999
       P.wetPatch(ctx, 900, F + 10, 420, 1);
-      person(ctx, { x: 790, y: F, look: v.look2, t, sit: true, mood: "worried", tilt: 0.05, lookAt: [1100, 760], handL: [700, 1200], handR: [900, 1240] });
-      // phone comes out of the pocket, up in front to dial, then to the ear
+      person(ctx, { x: 790, y: F, look: v.look2, t, sit: true, mood: "worried", tilt: 0.05, lookAt: [1100, 760], handL: [700, 1200], handR: [900, 1240], fingers: "open" });
       const toChest = span(t, 0.7, 1.3);
       const toEar = span(t, 2.1, 2.7);
       const mixP = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
@@ -812,6 +812,7 @@ const SCENES = {
         tilt: -0.08 * toEar,
         handL: [850, 1040],
         grip: [false, true],
+        fingers: { R: "grip", L: "open" },
         handR: (A) => {
           const pocket = [A.hipR[0] + 4, A.hipR[1] - 6];
           const front = [A.chest[0] + 50, A.chest[1] + 75 + tap];
@@ -819,7 +820,7 @@ const SCENES = {
           return toEar > 0 ? mixP(front, ear, toEar) : mixP(pocket, front, toChest);
         },
         hold: (c, h) => {
-          if (t < 0.7) return; // still in the pocket
+          if (t < 0.7) return;
           const ang = -0.25 * (1 - toEar) - 0.35 * toEar;
           P.phone(c, h.R[0] + 6, h.R[1] - 22 + toEar * 4, ang);
         },
@@ -831,7 +832,6 @@ const SCENES = {
   sharps: {
     bg: "washroom",
     draw(ctx, t, v) {
-      // a needle by the bin: pull back, don't touch it, pick it up with a litter picker into a sharps box
       P.deskBin(ctx, 700, F + 4);
       P.sharpsBox(ctx, 1380, F);
       const picked = t > 3.0 && t < 4.1;
@@ -853,6 +853,8 @@ const SCENES = {
         talk: t > 4.6,
         handL: t < 2 ? [key(t, [[0, 780], [0.9, 760], [1.1, 860]]), key(t, [[0, 1060], [0.9, 1070], [1.1, 980]])] : null,
         handR: t > 2.0 ? [1060, 1000] : null,
+        grip: [false, t > 2.0],
+        fingers: { R: t > 2.0 ? "grip" : "open", L: "open" },
         hold: (c, h) => {
           if (t > 2.0) {
             P.litterPicker(c, h.R, jaws);
@@ -866,14 +868,11 @@ const SCENES = {
   lifting: {
     bg: "openoffice",
     draw(ctx, t, v) {
-      // bend the knees not the back, hold the load close, and use the trolley:
-      // the cleaner steps in behind the trolley and lowers each box straight down
       const T = 8.4;
       const n = Math.floor(t / T);
       const u = t % T;
-      const TX = 1330; // where the boxes stack on the trolley
+      const TX = 1330;
       const onTrolley = Math.min(3, n + (u >= 5.2 ? 1 : 0));
-      // a delivery waiting on the floor: the next box sits in front of where the cleaner squats
       const left = Math.max(0, 3 - n);
       for (let i = 1; i < left; i++) P.cardboardBox(ctx, 640 - 230 * i, F + 6);
       let x = 640;
@@ -901,13 +900,12 @@ const SCENES = {
         handL: carrying ? [bx - 84, by - 60] : u < 1.3 && u > 0.5 ? lerp([x - 100, 1010], [x - 94, startY - 60], span(u, 0.5, 1.1)) : null,
         handR: carrying ? [bx + 84, by - 60] : u < 1.3 && u > 0.5 ? lerp([x + 100, 1010], [x + 94, startY - 60], span(u, 0.5, 1.1)) : null,
         grip: carrying,
+        fingers: carrying ? "grip" : "open",
         hold: (c) => {
-          // the box is in front of the cleaner: on the floor until lifted, then held close
           if (carrying) P.cardboardBox(c, bx, by, 180, 140);
           else if (left > 0 && u <= 1.2) P.cardboardBox(c, 640, F + 6, 180, 140);
         },
       });
-      // the trolley stands in front of the cleaner as they load it
       P.trolley(ctx, 1400, F, true);
       for (let i = 0; i < onTrolley; i++) P.cardboardBox(ctx, TX, F - 58 - i * 140, 180, 140);
       P.tick(ctx, 1560, 620, P.pop(u, 5.3));
@@ -917,9 +915,8 @@ const SCENES = {
   electric: {
     bg: "openoffice",
     draw(ctx, t, v) {
-      // unplugged, check the cable through the hands; a cut with bare wires means "DO NOT USE"
       P.socket(ctx, 420, 990, true);
-      P.vacuum(ctx, 1380, F - 20);
+      P.vacuum(ctx, 1380, F - 10);
       const found = t > 2.4;
       const L = [860, 1015];
       const R = [1040, 1020];
@@ -938,19 +935,19 @@ const SCENES = {
         lookAt: t < 3.4 ? [lerp(L[0], R[0], (t * 0.9) % 1), 960] : [1470, 920],
         handL: t < 3.4 ? [L[0] + 10 * Math.sin(t * 5), L[1]] : null,
         handR: t < 3.4 ? R : [key(t, [[3.4, 1100], [3.9, 1300]]), key(t, [[3.4, 960], [3.9, 900]])],
+        grip: t < 3.4,
+        fingers: t < 3.4 ? "grip" : "open",
         hold: (c, h) => {
           if (t < 3.4) P.cable(c, [[h.R[0], h.R[1] + 6], [(h.L[0] + h.R[0]) / 2, Math.max(h.L[1], h.R[1]) + 26], [h.L[0], h.L[1] + 6]]);
           const mx = (h.L[0] + h.R[0]) / 2;
           const my = Math.max(h.L[1], h.R[1]) + 20;
           if (!found && t < 3.4) {
-            // a little highlight moving along the cable as it is checked
             const u = (t * 0.9) % 1;
             c.fillStyle = "rgba(255,255,255,0.85)";
             c.beginPath();
             c.arc(lerp(h.R[0], h.L[0], u), lerp(h.R[1], h.L[1], u) + 6 + 20 * Math.sin(u * Math.PI), 6, 0, TAU);
             c.fill();
           } else if (t < 3.4) {
-            // the damaged section between the hands: outer sheath cut, coloured wires showing
             c.fillStyle = "#c46a2b";
             c.fillRect(mx - 16, my - 6, 30, 5);
             c.fillStyle = "#2f6fd6";
@@ -967,13 +964,11 @@ const SCENES = {
     bg: "openoffice",
     zoom: 1.14,
     draw(ctx, t, v) {
-      // three points of contact, hips between the stiles, no overreaching; a colleague foots the ladder
       const steps = P.stepLadder(ctx, 1020, F, 430);
       const climb = Math.min(3, Math.floor(span(t, 0.2, 1.8) * 3.999));
       const feet = climb === 0 ? F : steps[climb - 1] + 4;
       const working = t > 1.9;
       const wipe = [1090 + 50 * Math.sin(t * 3), 470 + 14 * Math.cos(t * 3)];
-      // a high light fitting being cleaned
       paint(ctx, "#f4f6f8", () => ctx.roundRect(960, 370, 300, 40, 10), 3);
       ctx.fillStyle = "rgba(255,240,180,0.5)";
       ctx.fillRect(980, 410, 260, 16);
@@ -986,6 +981,8 @@ const SCENES = {
         lookAt: [1020, 600],
         handL: [890, 1040],
         handR: [912, 940],
+        grip: true,
+        fingers: "grip",
       });
       person(ctx, {
         x: 1020,
@@ -997,6 +994,8 @@ const SCENES = {
         lookAt: working ? wipe : [1020, steps[2]],
         handL: [970, F - 430 - 70],
         handR: working ? wipe : [1070, F - 430 - 70],
+        grip: true,
+        fingers: "grip",
         hold: (c, h) => working && P.cloth(c, h.R[0], h.R[1] - 10, v.colour || "#2f6fd6"),
       });
       if (working) P.sparkle(ctx, 1200, 430, t, 1);
@@ -1007,15 +1006,14 @@ const SCENES = {
   ventilate: {
     bg: "office",
     draw(ctx, t, v) {
-      // open the window before using products, so fumes clear
       const open = span(t, 0.6, 1.3);
-      paint(ctx, "#ffffff", () => ctx.roundRect(1180, 600, 520, 20, 4), 3); // sill
+      paint(ctx, "#ffffff", () => ctx.roundRect(1180, 600, 520, 20, 4), 3);
       ctx.save();
       ctx.translate(1440, 580);
       ctx.transform(1, 0, 0, 1 - 0.25 * open, 0, 0);
       paint(ctx, "rgba(205,235,250,0.85)", () => ctx.roundRect(-240, -370, 480, 370, 6), 5);
       ctx.restore();
-      paint(ctx, "#9aa4ae", () => ctx.roundRect(1430, 560 - 90 * open, 40, 16, 6), 3); // handle
+      paint(ctx, "#9aa4ae", () => ctx.roundRect(1430, 560 - 90 * open, 40, 16, 6), 3);
       if (open > 0.5) {
         ctx.strokeStyle = "rgba(255,255,255,0.95)";
         ctx.lineWidth = 9;
@@ -1038,6 +1036,8 @@ const SCENES = {
         lookAt: t < 1.5 ? [1450, 560] : [700, 800],
         face: t < 1.5 ? 0.3 : -0.3,
         handR: t < 1.4 ? [1450, 575 - 90 * open] : null,
+        grip: [false, t < 1.4],
+        fingers: { R: t < 1.4 ? "grip" : "open", L: "open" },
         talk: t > 1.8,
         mood: t > 1.5 ? "happy" : "smile",
       });
@@ -1048,14 +1048,13 @@ const SCENES = {
   handwash: {
     bg: "washroom",
     draw(ctx, t, v) {
-      // tap on, wet, soap, rub palms and backs, rinse, dry with a paper towel
       const spout = vanity(ctx, 1280);
       const on = t > 0.6 && t < 5.2;
       if (on) {
         ctx.fillStyle = "rgba(140,200,240,0.8)";
         ctx.fillRect(spout[0] - 5, spout[1], 10, 80);
       }
-      paint(ctx, "#ffffff", () => ctx.roundRect(1640, 760, 70, 110, 12), 3); // soap dispenser
+      paint(ctx, "#ffffff", () => ctx.roundRect(1640, 760, 70, 110, 12), 3);
       paint(ctx, "#9aa4ae", () => ctx.roundRect(1650, 740, 50, 24, 6), 3);
       const rub = t > 1.8 && t < 4.4;
       const r = Math.sin(t * 9) * 18;
@@ -1077,9 +1076,10 @@ const SCENES = {
         lookAt: rub ? [1200, 900] : [spout[0], spout[1] + 60],
         handL,
         handR,
+        fingers: "open",
         hold: (c) => {
           if (rub) for (let i = 0; i < 6; i++) paint(c, "rgba(255,255,255,0.9)", () => c.arc(1200 + Math.sin(i * 2 + t * 3) * 40, 890 + Math.cos(i * 3 + t * 2) * 30, 8 + (i % 3) * 4, 0, TAU), 2);
-          if (t > 5.2) paint(c, "#f5f1e6", () => c.roundRect(1160, 900, 90, 70, 8), 2); // paper towel
+          if (t > 5.2) paint(c, "#f5f1e6", () => c.roundRect(1160, 900, 90, 70, 8), 2);
         },
       });
       P.tick(ctx, 700, 620, P.pop(t, 5.6));
@@ -1089,7 +1089,6 @@ const SCENES = {
   waste: {
     bg: "openoffice",
     draw(ctx, t, v) {
-      // lift the liner out by its edges, tie it, carry it by the knot away from the legs, into the trolley sack
       const T = 7.4;
       const u = t % T;
       const binX = 640;
@@ -1126,11 +1125,11 @@ const SCENES = {
         face = 0.2;
         lookAt = [binX, rimY];
       } else {
-        // a fresh liner goes in
         crouch = span(u, 5.6, 6.1) * (1 - span(u, 6.6, 7.2));
         handL = u < 6.6 ? [binX - 58, rimY - 4] : null;
         handR = u < 6.6 ? [binX + 58, rimY - 4] : null;
       }
+      const gripping = stage === "lift" || stage === "carry" || (stage === "after" && u >= 5.6 && u < 6.6);
       person(ctx, {
         x: 860,
         y: F,
@@ -1143,6 +1142,8 @@ const SCENES = {
         lean: stage === "reach" ? -0.4 * span(u, 0.4, 1.0) : stage === "carry" ? 0.35 * span(u, 3.3, 3.9) : 0,
         handL,
         handR,
+        grip: gripping,
+        fingers: gripping ? "grip" : stage === "tie" ? [0.4, 0.3, 0.5, 0.6, 0.7] : "open",
         hold: (c, h) => {
           if (stage === "lift") P.openBag(c, h.L, h.R);
           else if (stage === "tie") P.binBag(c, [(h.L[0] + h.R[0]) / 2, (h.L[1] + h.R[1]) / 2 + 10], "tied", "#2f3440", 0.9);
@@ -1156,7 +1157,6 @@ const SCENES = {
   hazwaste: {
     bg: "binstore",
     draw(ctx, t, v) {
-      // hazardous waste goes in a labelled yellow bag and its own bin, never with general waste
       const lid = span(t, 3.2, 3.6) * (1 - span(t, 4.4, 4.8));
       P.wheelieBin(ctx, 640, F, 0, "#2f3440");
       P.wheelieBin(ctx, 1380, F, lid, "#e5b31a");
@@ -1184,6 +1184,8 @@ const SCENES = {
         lean: t > 3.4 && t < 4.4 ? 0.5 : 0,
         handL: t < 1.4 ? [key(t, [[0, 820], [0.6, 900], [1.0, 880]]), key(t, [[0, 1000], [0.6, 960], [1.0, 1000]])] : t > 3.0 && t < 4.6 ? [1300, F - 380 - lid * 120] : null,
         handR: t < 1.4 ? [910, 900] : t < 4.2 ? [key(t, [[1.4, 950], [3.4, x + 110], [3.9, 1360]]), key(t, [[1.4, 900], [3.4, 920], [3.9, 860]])] : null,
+        grip: [false, !dropped],
+        fingers: { R: !dropped ? "grip" : "open", L: "open" },
         hold: (c, h) => {
           if (!dropped) {
             P.binBag(c, [h.R[0], h.R[1] + 14], "tied", "#f2c230", 0.85);
@@ -1202,7 +1204,6 @@ const SCENES = {
   wipe: {
     bg: "washroom",
     draw(ctx, t, v) {
-      // the right colour cloth for the area, sprayed on the cloth, wiped in overlapping strokes
       vanity(ctx, 1280);
       const c = v.colour || "#2f6fd6";
       const spraying = t % 6 < 0.8;
@@ -1219,6 +1220,8 @@ const SCENES = {
         lookAt: spraying ? [1240, 880] : wipeAt,
         handR: spraying ? [1230, 880] : wipeAt,
         handL: spraying ? [1180, 870] : [1110, 1000],
+        grip: true,
+        fingers: spraying ? { L: "grip", R: "point" } : "grip",
         hold: (cx, h) => {
           if (spraying) {
             P.sprayBottle(cx, h.L[0] - 10, h.L[1] - 30, 0.5, "#2f6fd6", 0.85);
@@ -1237,7 +1240,6 @@ const SCENES = {
   report: {
     bg: "office",
     draw(ctx, t, v) {
-      // a leak spotted: tell the supervisor straight away, who writes it down
       const drip = (t * 1.4) % 1;
       paint(ctx, "#cfd8df", () => ctx.roundRect(300, 0, 300, 40, 0), 3);
       ctx.fillStyle = "rgba(120,180,230,0.9)";
@@ -1257,6 +1259,7 @@ const SCENES = {
         face: -0.1,
         handL: pointing ? [760, 800] : null,
         handR: !pointing ? [1010, 960 - 30 * Math.max(0, Math.sin(t * 4))] : null,
+        fingers: pointing ? { L: "point", R: "open" } : "open",
       });
       const write = Math.sin(t * 8) * 8;
       person(ctx, {
@@ -1269,6 +1272,8 @@ const SCENES = {
         tilt: 0.04 * Math.sin(t * 2.6),
         handL: [1300, 930],
         handR: [1350 + write, 900 + write * 0.4],
+        grip: true,
+        fingers: "grip",
         hold: (c, h) => {
           P.clipboard(c, h.L[0] + 30, h.L[1] - 20, Math.min(3, Math.floor(t / 1.5)), -0.2, 0.9);
           P.pen(c, h.R[0] - 6, h.R[1] - 2);
@@ -1281,7 +1286,6 @@ const SCENES = {
   training: {
     bg: "office",
     draw(ctx, t, v) {
-      // a toolbox talk: the supervisor goes through the points, the team listens and asks
       const bx = 520;
       limb(ctx, [[bx - 120, F], [bx - 40, 600]], 12, "#7a5a3a");
       limb(ctx, [[bx + 120, F], [bx + 40, 600]], 12, "#7a5a3a");
@@ -1299,6 +1303,7 @@ const SCENES = {
         ctx.fillRect(bx - 120, 530 + i * 64, 270, 18);
         if (i < item) P.tick(ctx, bx - 150, 540 + i * 64, 0.36);
       }
+      const pointingBoard = t % 3.2 < 1.2;
       person(ctx, {
         x: 880,
         y: F,
@@ -1306,12 +1311,23 @@ const SCENES = {
         t,
         tabard: false,
         talk: true,
-        lookAt: t % 3.2 < 1.2 ? [bx, 560] : [1300, 700],
-        handL: t % 3.2 < 1.2 ? [bx + 170, 548 + Math.min(3, item) * 64] : [830, 960],
+        lookAt: pointingBoard ? [bx, 560] : [1300, 700],
+        handL: pointingBoard ? [bx + 170, 548 + Math.min(3, item) * 64] : [830, 960],
         handR: [960, 990 - 30 * Math.max(0, Math.sin(t * 3))],
+        fingers: { L: pointingBoard ? "point" : "open", R: "open" },
       });
       const ask = t % 6 > 4 && t % 6 < 5.4;
-      person(ctx, { x: 1260, y: F + 20, look: v.look, t: t + 0.5, lookAt: [880, 720], tilt: 0.05 * Math.sin(t * 2.4), handR: ask ? [1350, 640] : null, mood: ask ? "o" : "smile" });
+      person(ctx, {
+        x: 1260,
+        y: F + 20,
+        look: v.look,
+        t: t + 0.5,
+        lookAt: [880, 720],
+        tilt: 0.05 * Math.sin(t * 2.4),
+        handR: ask ? [1350, 640] : null,
+        fingers: { R: ask ? "point" : "open", L: "open" },
+        mood: ask ? "o" : "smile",
+      });
       person(ctx, { x: 1560, y: F + 10, s: 0.98, look: v.look2, t: t + 1.1, lookAt: [880, 720], tilt: 0.05 * Math.sin(t * 2.1 + 1) });
     },
   },
@@ -1320,7 +1336,6 @@ const SCENES = {
     bg: "openoffice",
     zoom: 1.0,
     draw(ctx, t, v) {
-      // cones round the base, harness clipped to the anchor, then rise and clean the high glazing
       for (const x of [330, 1590]) P.cone(ctx, x, F + 40, 0.9);
       const rise = span(t, 0.8, 3.0);
       const top = F - 150 - rise * 330;
@@ -1346,6 +1361,8 @@ const SCENES = {
         lookAt: wiping ? sq : [880, top - 100],
         handL: [700, top - 200],
         handR: wiping ? lerp([960, top - 300], [sq[0] - 20, sq[1] + 260], 0.6) : [1000, top - 200],
+        grip: true,
+        fingers: "grip",
         hold: (c, h) => {
           if (wiping) {
             limb(c, [h.R, sq], 10, "#9aa4ae");
@@ -1353,7 +1370,6 @@ const SCENES = {
           }
         },
       });
-      // guardrails in front of the person, and the lanyard to the anchor
       limb(ctx, [[600, top], [600, top - 200], [1320, top - 200], [1320, top]], 12, "#e0a800");
       limb(ctx, [[600, top - 100], [1320, top - 100]], 10, "#e0a800");
       ctx.strokeStyle = "#e0601f";
@@ -1369,15 +1385,13 @@ const SCENES = {
   extraction: {
     bg: "openoffice",
     draw(ctx, t, v) {
-      // the wand pushed and pulled in slow strokes, stepping back onto dry carpet; sign out, hose kept tidy
       P.wetFloorSign(ctx, 1600, F + 20, 1, 0.9);
       const stroke = Math.sin(t * 1.6);
       const back = Math.min(260, t * 22);
       const x = 980 - back;
       const head = [x + 260 + 120 * stroke, F + 10];
       ctx.fillStyle = "rgba(40,60,90,0.18)";
-      ctx.fillRect(x + 140, F - 30, 1000, 70); // damp, freshly cleaned strip
-      // the machine
+      ctx.fillRect(x + 140, F - 30, 1000, 70);
       P.shadow(ctx, 520, F, 260);
       paint(ctx, "#5a6573", () => ctx.roundRect(400, F - 220, 240, 200, 26));
       paint(ctx, "#d6332f", () => ctx.roundRect(420, F - 250, 200, 46, 14), 3);
@@ -1395,6 +1409,8 @@ const SCENES = {
         lean: 0.25 + 0.2 * stroke,
         handR: grip,
         handL: [grip[0] - 40, grip[1] + 60],
+        grip: true,
+        fingers: "grip",
         hold: () => {
           limb(ctx, [grip, [head[0], head[1] - 20]], 12, "#9aa4ae");
           paint(ctx, "#3a4250", () => ctx.roundRect(head[0] - 70, head[1] - 30, 140, 30, 8), 3);
@@ -1406,15 +1422,14 @@ const SCENES = {
   compactor: {
     bg: "binstore",
     draw(ctx, t, v) {
-      // bag into the chute, gate shut, stand behind the line, only then press start
-      const gate = span(t, 2.2, 2.8); // 0 open .. 1 shut
+      const gate = span(t, 2.2, 2.8);
       const running = t > 3.9;
       const shake = running ? Math.sin(t * 40) * 3 : 0;
       ctx.save();
       ctx.translate(shake, 0);
-      paint(ctx, "#8e99a4", () => ctx.roundRect(1020, 420, 640, F - 420, 14)); // machine
-      paint(ctx, "#2f3440", () => ctx.roundRect(1080, 560, 380, 320, 10), 3); // chute opening
-      if (gate > 0) paint(ctx, "#b8c1c9", () => ctx.roundRect(1080, 560, 380, 320 * gate, 6), 3); // gate sliding down
+      paint(ctx, "#8e99a4", () => ctx.roundRect(1020, 420, 640, F - 420, 14));
+      paint(ctx, "#2f3440", () => ctx.roundRect(1080, 560, 380, 320, 10), 3);
+      if (gate > 0) paint(ctx, "#b8c1c9", () => ctx.roundRect(1080, 560, 380, 320 * gate, 6), 3);
       for (let i = 0; i < 12; i++) {
         ctx.fillStyle = i % 2 ? "#2b2f3a" : "#f2c230";
         ctx.fillRect(1080 + i * 32, 892, 32, 26);
@@ -1426,11 +1441,11 @@ const SCENES = {
       ctx.textBaseline = "middle";
       ctx.fillText("DANGER", 1270, 486);
       ctx.restore();
-      paint(ctx, "#dfe3e8", () => ctx.roundRect(1500, 600, 120, 220, 10), 3); // control panel
+      paint(ctx, "#dfe3e8", () => ctx.roundRect(1500, 600, 120, 220, 10), 3);
       paint(ctx, running ? "#ff6a5f" : "#7a2b2b", () => ctx.arc(1560, 650, 18, 0, TAU), 3);
       paint(ctx, "#2f9e57", () => ctx.arc(1560, 740, 24, 0, TAU), 3);
       ctx.fillStyle = "#f2c230";
-      ctx.fillRect(400, F + 30, 560, 14); // keep-back line on the ground
+      ctx.fillRect(400, F + 30, 560, 14);
       const atChute = t < 1.6;
       const w = walkAt(Math.max(0, t - 4.2), { x0: 0, speed: 200 });
       const x = t < 4.2 ? 1000 : Math.max(700, 1000 - w.x);
@@ -1449,6 +1464,8 @@ const SCENES = {
         lean: press ? 0.9 : atChute ? 0.4 : 0,
         handL: atChute ? [lerp(1000, 1120, span(t, 0.2, 1.0)), lerp(980, 760, span(t, 0.2, 1.0))] : t < 3 && t > 2.0 ? [1180, 560 + 320 * gate] : null,
         handR: atChute ? [lerp(1060, 1190, span(t, 0.2, 1.0)), lerp(990, 770, span(t, 0.2, 1.0))] : press ? [1540, 740] : null,
+        grip: atChute,
+        fingers: press ? { R: "point", L: "open" } : atChute ? "grip" : "open",
         hold: (c, h) => {
           if (t < 1.2) P.binBag(c, [(h.L[0] + h.R[0]) / 2, (h.L[1] + h.R[1]) / 2 - 10], "tied", "#2f3440", 0.9);
         },
@@ -1461,7 +1478,6 @@ const SCENES = {
     bg: "openoffice",
     zoom: 1.12,
     draw(ctx, t, v) {
-      // reach with the pole from the ground instead of climbing or stretching
       const s = Math.sin(t * 1.5);
       const head = [1080 + 170 * s, 300 + 120 * ((t * 0.25) % 1)];
       ctx.fillStyle = "rgba(255,255,255,0.55)";
@@ -1478,6 +1494,8 @@ const SCENES = {
         lookAt: head,
         handR: at(0.05),
         handL: at(0.38),
+        grip: true,
+        fingers: "grip",
         hold: (c) => {
           limb(c, [base, head], 12, "#9aa4ae");
           paint(c, "#2b2f3a", () => c.roundRect(head[0] - 80, head[1] - 12, 160, 24, 6), 3);
@@ -1497,7 +1515,6 @@ const SCENES = {
   weather: {
     bg: "openoffice",
     draw(ctx, t, v) {
-      // rain and poor light outside: outside glazing waits for another day
       ctx.fillStyle = "rgba(60,70,90,0.45)";
       ctx.fillRect(90, 110, W - 180, 600);
       ctx.strokeStyle = "rgba(220,235,250,0.7)";
@@ -1521,6 +1538,7 @@ const SCENES = {
         mood: t < 2.6 ? "worried" : "smile",
         talk: t > 2.6,
         handR: t > 2.8 ? [1060, 960 - 30 * Math.max(0, Math.sin(t * 3))] : null,
+        fingers: "open",
       });
       P.cross(ctx, 1500, 560, P.pop(t, 1.0) * (1 - span(t, 2.6, 2.9)));
       P.tick(ctx, 1500, 560, P.pop(t, 2.9));
@@ -1530,7 +1548,6 @@ const SCENES = {
   noise: {
     bg: "corridor",
     draw(ctx, t, v) {
-      // ear defenders on, then walk the scrubber-dryer slowly down the corridor
       const on = t > 1.0;
       const go = t > 1.4;
       const w = walkAt(Math.max(0, t - 1.4), { x0: 0, speed: 90 });
@@ -1550,8 +1567,9 @@ const SCENES = {
         lookAt: go ? [mx + 200, F] : [xx, 640],
         handL: go ? [mx - 120, 950] : t > 0.3 ? [xx - 70, 690] : null,
         handR: go ? [mx - 80, 960] : t > 0.3 ? [xx + 70, 690] : null,
+        grip: go,
+        fingers: go ? "grip" : "open",
       });
-      // the machine, in front of the person's legs
       P.shadow(ctx, mx, F + 20, 320);
       paint(ctx, "#2f6fd6", () => ctx.roundRect(mx - 130, F - 190, 260, 180, 30));
       paint(ctx, "#2b2f3a", () => ctx.roundRect(mx - 150, F - 30, 300, 40, 12), 3);
@@ -1564,8 +1582,6 @@ const SCENES = {
   injury: {
     bg: (v) => ({ burn: "kitchen", rash: "washroom", cut: "openoffice", sprain: "corridor", strain: "openoffice" })[v.injury || "strain"],
     draw(ctx, t, v) {
-      // what happens if the controls are not followed, shown as the injury it
-      // would be, and the right first aid for it
       INJURIES[v.injury || "strain"](ctx, t, v);
     },
   },
@@ -1573,10 +1589,9 @@ const SCENES = {
   inspect: {
     bg: "openoffice",
     draw(ctx, t, v) {
-      // walking the area with the assessment: each hazard spotted is checked off
       const hazards = [520, 960, 1380];
       P.wetPatch(ctx, 520, F + 10, 240, 1);
-      P.vacuum(ctx, 1150, F - 20);
+      P.vacuum(ctx, 1150, F - 10);
       P.mainsLead(ctx, 760, 990, [[860, F + 8], [980, F - 4]], [1072, F - 90], { floorY: F - 6 });
       P.cardboardBox(ctx, 1380, F + 10, 150, 110);
       const w = walkAt(t, { x0: 0, speed: 120 });
@@ -1593,6 +1608,8 @@ const SCENES = {
         lookAt: [x + 60, F],
         handL: [x - 200, 940],
         handR: [x - 130, 930 + 6 * Math.sin(t * 8)],
+        grip: true,
+        fingers: "grip",
         hold: (c, h) => {
           P.clipboard(c, h.L[0] + 20, h.L[1] - 20, hazards.filter(seen).length, 0.1, 0.9);
           P.pen(c, h.R[0], h.R[1]);
@@ -1608,8 +1625,7 @@ const SCENES = {
   buildup: {
     bg: "office",
     draw(ctx, t, v) {
-      // boxes piled against a heater are a fire risk: move them away and take them for recycling
-      paint(ctx, "#f4f6f8", () => ctx.roundRect(260, 860, 360, 200, 12), 3); // heater
+      paint(ctx, "#f4f6f8", () => ctx.roundRect(260, 860, 360, 200, 12), 3);
       for (let i = 0; i < 6; i++) {
         ctx.fillStyle = "#d9dee3";
         ctx.fillRect(285 + i * 56, 880, 30, 160);
@@ -1623,9 +1639,7 @@ const SCENES = {
         ctx.quadraticCurveTo(340 + i * 110, 800, 320 + i * 110, 760);
         ctx.stroke();
       }
-      // the cleaner squats right in front of the box, lifts it close, carries it
-      // across, steps in behind the stack and lowers it on top, then steps back out
-      const SX = 1400; // the stack, away from the heater
+      const SX = 1400;
       const holding = t > 1.0 && t < 4.9;
       const moved = t >= 4.9;
       const back = span(t, 5.2, 5.9);
@@ -1648,12 +1662,12 @@ const SCENES = {
         handL: holding ? [bx - 96, by - 75] : t > 0.5 && t <= 1.0 ? [680 - 96, F - 70] : null,
         handR: holding ? [bx + 96, by - 75] : t > 0.5 && t <= 1.0 ? [680 + 96, F - 70] : null,
         grip: holding,
+        fingers: holding ? "grip" : "open",
         hold: (c) => {
           if (holding) P.cardboardBox(c, bx, by, 200, 150);
-          else if (t <= 1.0) P.cardboardBox(c, 680, F + 10, 200, 150); // on the floor in front of the cleaner
+          else if (t <= 1.0) P.cardboardBox(c, 680, F + 10, 200, 150);
         },
       });
-      // the stack stands in front of the cleaner as they load it
       P.cardboardBox(ctx, SX, F + 10, 200, 150);
       if (moved) P.cardboardBox(ctx, SX, top, 200, 150);
       P.tick(ctx, 620, 620, P.pop(t, 5.6));
@@ -1663,7 +1677,6 @@ const SCENES = {
   thumbs: {
     bg: "office",
     draw(ctx, t, v) {
-      // sign the declaration, hand it back, thumbs up
       const signing = t < 2.2;
       const w = Math.sin(t * 9) * 10;
       person(ctx, {
@@ -1673,9 +1686,9 @@ const SCENES = {
         t: t + 0.6,
         tabard: false,
         lookAt: signing ? [1000, 900] : [820, 720],
-        // the board is held out by its bottom corner, so the arm and gripping hand show beside it
         handL: [1045, 990],
         grip: [true, false],
+        fingers: { L: "grip", R: "open" },
         mood: "happy",
         hold: (c, h) => P.clipboard(c, h.L[0] - 52, h.L[1] - 70, signing ? 3 : 4, 0.12, 0.95),
       });
@@ -1688,6 +1701,7 @@ const SCENES = {
         mood: signing ? "smile" : "happy",
         handR: signing ? [1020 + w, 900 + w * 0.3] : [900, 820],
         thumbsUp: signing ? null : "R",
+        fingers: signing ? { R: "grip", L: "open" } : { R: "thumbsUp", L: "open" },
         hold: (c, h) => signing && P.pen(c, h.R[0] - 4, h.R[1]),
       });
       P.tick(ctx, 1560, 560, P.pop(t, 2.4));
@@ -1697,7 +1711,6 @@ const SCENES = {
 
 export const SCENE_NAMES = Object.keys(SCENES);
 
-/** Pick the people for a video: two different looks, chosen by a number. */
 export function cast(seed) {
   return { look: LOOKS[seed % LOOKS.length], look2: LOOKS[(seed + 1) % LOOKS.length] };
 }
@@ -1706,10 +1719,6 @@ export function sceneVariant(seed, text) {
   return { ...cast(seed), colour: namedColour(text), injury: injuryKind(text) };
 }
 
-/**
- * Draw a scene. variant.shot varies the framing from cut to cut:
- * 0 the scene's usual shot, 1 a little wider, 2 a little closer.
- */
 const KIT = { person, walkAt, P, key, span, lerp, F, NITRILE, BOSS, OFFICE, cleanersTrolley, worktop };
 const GENERATED = { zoom: 1.2 };
 
@@ -1723,7 +1732,6 @@ export function drawScene(ctx, name, t, variant) {
   ctx.scale(z, z);
   ctx.translate(-W / 2, -H * 0.97);
   ctx.drawImage(background(bg), 0, 0);
-  // record the poses just before and after t, then draw with them averaged
   const samples = [];
   for (let k = 0; k < SMOOTH.length; k++) {
     if (SMOOTH[k][0] === 0) continue;
@@ -1755,9 +1763,7 @@ export function drawScene(ctx, name, t, variant) {
   ctx.restore();
 }
 
-// [time offset, weight]: a soft bell over 0.3 s
 const SMOOTH = [[-0.16, 1], [-0.08, 3], [0, 5], [0.08, 3], [0.16, 1]];
-// a canvas that draws nothing, for recording poses
 const NOOP = () => {};
 const GRAD = { addColorStop: NOOP };
 const BLANK = new Proxy(
