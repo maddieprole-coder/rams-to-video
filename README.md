@@ -46,8 +46,9 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
 - Pauses after a sentence follow its length, as a person's do.
 - Animated style: cartoon cleaners in tabards on office sites act out what is being
   said (see below). It is encoded at a set 3.5 Mbit/s, so an 85-second video is about
-  37 MB. There is also a moving camera over the document, a title card,
-  captions and a progress bar.
+  37 MB. The whole video is cartoon (no document pages): every person breathes,
+  shifts their weight and gestures while talking, one scene pushes the next in, and
+  there is a title card, captions and a progress bar.
 - A *Stop* button for each video, and the *Stop after declaration* setting is now saved.
 - Fixed: instruction lines such as "DO NOT compress glass" were read as headings
   ("For DO NOT compress glass, ...").
@@ -55,7 +56,8 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
 ## Scenes
 
 `src/scenes.js` holds the cartoon scenes and the rules that pick one for each sentence.
-Sentences with no match show the document page. To see every scene animated, run:
+A sentence with no match keeps the scene before it running; the opening lines show a
+supervisor briefing a cleaner. A scene shorter than 2.6 seconds is folded into the one before. To see every scene animated, run:
 
 ```bash
 npm run dev

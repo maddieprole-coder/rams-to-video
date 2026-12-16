@@ -1,15 +1,16 @@
-// The animated look. While the voice talks about something a person does
-// (mopping, using chemicals, leaving by the fire exit...), a cartoon scene of
-// a cleaner doing it fills the screen (see scenes.js). Otherwise the document
-// page is shown, with the "camera" slowly moving in and down it. An animated
-// title card opens the video, captions show what is being said, and a thin bar
-// shows how far through the video you are.
+// The animated look: cartoon scenes all the way through, no document pages.
+// While the voice talks about something a person does (mopping, using
+// chemicals, leaving by the fire exit...), a scene of a cleaner doing it fills
+// the screen (see scenes.js). A line with no scene of its own keeps the scene
+// before it running; the opening lines get a supervisor briefing a cleaner.
+// A scene keeps playing across sentences about the same thing, and the next
+// scene pushes in from the side. An animated title card opens the video,
+// captions show what is being said, and a thin bar shows how far through it is.
 import { pickScene, drawScene, sceneVariant } from "./scenes.js";
 
 const BRAND = "#1f7a4d";
 const FONT = "'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
-const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const easeOut = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -56,10 +57,7 @@ export function captionTimes(clips, starts, lead, sampleRate) {
 }
 
 /** Make the animated scene. Returns {look, draw} like the plain one. */
-export function animatedScene({ W, H, images, starts, total, push, fadeIn, fadeOut, captions, title, subtitle }) {
-  const ends = starts.slice(1).map((s) => s + push).concat(total);
-  const ZOOM = 0.08; // gentle: enough to feel alive, little of the page edge is lost
-
+export function animatedScene({ W, H, total, fadeIn, fadeOut, captions, title, subtitle }) {
   // Lay out every caption once.
   const measure = new OffscreenCanvas(1, 1).getContext("2d");
   measure.font = `600 46px ${FONT}`;
@@ -71,55 +69,52 @@ export function animatedScene({ W, H, images, starts, total, push, fadeIn, fadeO
   measure.font = `700 72px ${FONT}`;
   const titleLines = wrap(measure, title || "", W - 520).slice(0, 2);
 
-  function slideAt(ctx, i, yOffset) {
-    // Camera: whole page at first, then in and down the page as it is read.
-    const span = Math.max(1, ends[i] - starts[i]);
-    const u = smooth((tNow - starts[i]) / span);
-    const z = 1 + ZOOM * u;
-    const vw = W / z;
-    const vh = H / z;
-    const sx = (W - vw) / 2;
-    const sy = (H - vh) * u;
-    ctx.drawImage(images[i], sx, sy, vw, vh, 0, yOffset, W, H);
-  }
-
-  // Scenes: one per run of captions about the same thing.
+  // Scenes: one per run of captions about the same thing, back to back.
   let seed = 0;
   for (const ch of title || "") seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-  const segments = [];
+  const MIN_SCENE = 2.6; // shorter scenes feel like flicker: fold them into the one before
+  let segments = [];
   captions.forEach((c, i) => {
-    const name = pickScene(c.text);
-    if (!name) return;
     const last = segments.at(-1);
-    if (last && last.name === name && c.from - last.to < 0.8) last.to = c.to;
-    else segments.push({ name, from: c.from, to: c.to, variant: sceneVariant(seed + i, c.text) });
+    const name = pickScene(c.text) || (last ? last.name : "briefing");
+    if (last && last.name === name) last.to = c.to;
+    else segments.push({ name, from: c.from, to: c.to, variant: sceneVariant(seed, c.text) });
   });
-  const sceneCanvas = new OffscreenCanvas(W, H);
-  const sceneCtx = sceneCanvas.getContext("2d");
+  if (!segments.length) segments.push({ name: "briefing", from: 0, to: total, variant: sceneVariant(seed, "") });
+  const merged = [];
+  for (const g of segments) {
+    const last = merged.at(-1);
+    if (last && (g.to - g.from < MIN_SCENE || last.name === g.name)) last.to = g.to;
+    else merged.push({ ...g });
+  }
+  if (merged.length > 1 && merged[0].to - merged[0].from < MIN_SCENE) merged.splice(0, 2, { ...merged[1], from: merged[0].from });
+  segments = merged;
+  // Back to back: each scene runs from where the last one ended; the first from the start.
+  segments[0].from = 0;
+  for (let k = 1; k < segments.length; k++) segments[k].from = segments[k - 1].to = (segments[k - 1].to + segments[k].from) / 2;
+  segments.at(-1).to = total;
 
-  let tNow = 0;
+  const canvases = [0, 1].map(() => new OffscreenCanvas(W, H));
+  const ctxs = canvases.map((c) => c.getContext("2d"));
+  const SWITCH = 0.7; // seconds for one scene to push the next in
+
   return {
     look: (t) => t, // every frame is different
     draw(ctx, t) {
-      tNow = t;
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, W, H);
-
-      let i = 0;
-      while (i + 1 < starts.length && t >= starts[i + 1]) i++;
-      if (i > 0 && t < starts[i] + push) {
-        const y = easeInOut((t - starts[i]) / push) * H;
-        slideAt(ctx, i - 1, -y);
-        slideAt(ctx, i, H - y);
-      } else slideAt(ctx, i, 0);
-
-      const seg = segments.find((g) => t >= g.from - 0.3 && t < g.to + 0.2);
-      if (seg) {
-        const a = Math.min(1, (t - (seg.from - 0.3)) / 0.35, (seg.to + 0.2 - t) / 0.35);
-        drawScene(sceneCtx, seg.name, t - seg.from, seg.variant);
-        ctx.globalAlpha = Math.max(0, a);
-        ctx.drawImage(sceneCanvas, 0, 0);
-        ctx.globalAlpha = 1;
+      let k = segments.findIndex((g) => t < g.to);
+      if (k < 0) k = segments.length - 1;
+      // Within SWITCH/2 of a boundary, the two scenes either side are pushing.
+      let [from, to] = [segments[k], null];
+      if (segments[k + 1] && t > from.to - SWITCH / 2) to = segments[k + 1];
+      else if (segments[k - 1] && t < from.from + SWITCH / 2) [from, to] = [segments[k - 1], from];
+      drawScene(ctxs[0], from.name, t - from.from, from.variant);
+      if (!to) ctx.drawImage(canvases[0], 0, 0);
+      else {
+        // push: the old scene slides out to the left as the new one comes in
+        const u = easeInOut(Math.min(1, Math.max(0, (t - (to.from - SWITCH / 2)) / SWITCH)));
+        drawScene(ctxs[1], to.name, Math.max(0, t - to.from), to.variant);
+        ctx.drawImage(canvases[0], -u * W, 0);
+        ctx.drawImage(canvases[1], W - u * W, 0);
       }
 
       // Title card at the start.

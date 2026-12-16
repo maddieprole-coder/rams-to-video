@@ -98,6 +98,32 @@ const pop = (t, at) => {
 
 // ---------- the character ----------
 
+// "Idle life" added to every pose, so nobody stands like a statue: slow
+// breathing, a little weight shift, small head and arm movements, and hand
+// gestures while talking. Each person gets their own timing (phase).
+const TAU = Math.PI * 2;
+function alive(pose, t, seed, talk) {
+  const ph = (seed * 0.731) % TAU;
+  const sn = (f, k = 0) => Math.sin(t * TAU * f + ph * (1 + k));
+  const arm = (a, def, amp, k) => {
+    const [s0, e0] = a || def;
+    return [s0 + amp * (0.6 * sn(0.31, k) + 0.4 * sn(0.53, k + 1)), e0 + amp * 1.3 * sn(0.41, k + 2)];
+  };
+  // talking: the front hand moves in beats, as people do when they explain
+  const beat = talk ? 0.16 * Math.max(0, sn(0.55, 3)) * (0.6 + 0.4 * sn(1.7, 4)) : 0;
+  const armF = arm(pose.armF, [0.1, 0.2], 0.045, 0);
+  armF[0] += beat;
+  armF[1] += beat * 1.4;
+  return {
+    ...pose,
+    lean: (pose.lean || 0) + 0.02 * sn(0.19, 5),
+    head: (pose.head || 0) + 0.045 * sn(0.23, 6) + (talk ? 0.03 * sn(1.3, 7) : 0),
+    armF,
+    armB: arm(pose.armB, [0.2, 0.3], 0.035, 8),
+    breathe: Math.sin(t * TAU * 0.28 + ph),
+  };
+}
+
 // Cleaners: tabard over a long-sleeved top, dark work trousers.
 const LOOKS = [
   { skin: "#f1c6a5", hair: "#7a4a24", glasses: false, female: true, tabard: "#1f8a8a", top: "#eef1f4", trousers: "#2b2f3a" },
@@ -115,6 +141,7 @@ const NITRILE = "#3f7fe0"; // disposable gloves
  */
 function worker(ctx, x, floorY, dir, look, pose, t, { tabard = true, gloves = null, goggles = false, hand, backHand, talk = false, s = 1 } = {}) {
   gloves = gloves || look.skin;
+  pose = alive(pose, t, look.skin.charCodeAt(2) * 7 + look.hair.charCodeAt(3) * 3 + floorY, talk); // stable per person, not per position
   const L = { thigh: 120, shin: 118, upper: 96, fore: 92, torso: 210 };
   const legB = pose.legB || [0, 0];
   const legF = pose.legF || [0, 0];
@@ -137,8 +164,9 @@ function worker(ctx, x, floorY, dir, look, pose, t, { tabard = true, gloves = nu
   stroke(ctx, back, 46, shade(look.trousers, -10));
   boot(back[2]);
 
+  const lift = (pose.breathe || 0) * 3.5;
   ctx.save();
-  ctx.translate(0, hipY);
+  ctx.translate(0, hipY - lift);
   ctx.rotate(pose.lean || 0);
   const sh = [6, -L.torso + 30]; // shoulder
   const armPts = (a) => {
@@ -157,7 +185,7 @@ function worker(ctx, x, floorY, dir, look, pose, t, { tabard = true, gloves = nu
   boot(front[2]);
 
   ctx.save();
-  ctx.translate(0, hipY);
+  ctx.translate(0, hipY - lift);
   ctx.rotate(pose.lean || 0);
   // torso: top, then the tabard over it (longer, with a V neck, side tie, pocket and badge)
   shape(ctx, look.top, () => rr(ctx, -50, -L.torso, 106, L.torso + 20, 30));
@@ -211,7 +239,7 @@ function worker(ctx, x, floorY, dir, look, pose, t, { tabard = true, gloves = nu
   ctx.moveTo(56, 2);
   ctx.quadraticCurveTo(66, 14, 54, 18);
   ctx.stroke(); // nose
-  const open = talk ? Math.max(0, wave(t, 3.1)) * 10 : 0;
+  const open = talk ? Math.max(0, wave(t, 3.1) * 0.6 + wave(t, 4.7, 1) * 0.4) * Math.max(0, 0.3 + wave(t, 0.4)) * 12 : 0;
   shape(ctx, open > 2 ? "#7a2626" : null, () => {
     ctx.moveTo(28, 32);
     ctx.quadraticCurveTo(42, 40 + open, 52, 30);
@@ -254,6 +282,7 @@ function shade(hex, amt) {
   return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`;
 }
 
+const easeInOutQ = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 const walk = (t, speed = 1.4, size = 0.45) => {
   const p = wave(t, speed);
   return {
@@ -570,9 +599,11 @@ const SCENES = {
     draw(ctx, t, v) {
       box(ctx, 900, 1150, 170, 120, "#c9a36b");
       stroke(ctx, [[1150, 1250], [1300, 1230], [1420, 1255]], 10, "#d6332f");
-      const x = 420 + ((t * 120) % 360);
-      const step = wave(t, 1.2);
-      worker(ctx, Math.min(x, 700), 1260, 1, v.look, { lean: 0.1, ...walk(t, 1.2, 0.35), head: 0.25 + step * 0.03 }, t);
+      const arrive = 2.4;
+      const x = 380 + 320 * easeInOutQ(Math.min(1, t / arrive));
+      const g = walk(t, 1.2, 0.35 * (1 - clamp01((t - arrive + 0.4) / 0.4)));
+      const point = easeOut((t - arrive) / 0.6);
+      worker(ctx, x, 1260, 1, v.look, { lean: 0.1, ...g, armF: [g.armF[0] * (1 - point) + 1.25 * point, 0.4 - 0.25 * point], head: 0.25 }, t, { talk: t > arrive });
       tick(ctx, 1600, 760, pop(t, 1.6));
     },
   },
@@ -631,7 +662,7 @@ const SCENES = {
       ctx.font = "800 64px Arial, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("EXIT →", 1450, 568);
-      const x = 560 + ((t * 220) % 900);
+      const x = ((t * 220 + 700) % 2700) - 400; // wraps round while off screen
       worker(ctx, x, 1260, 1, v.look, { lean: 0.18, ...walk(t, 2, 0.6) }, t);
       worker(ctx, x - 330, 1250, 1, v.look2, { lean: 0.18, ...walk(t + 0.3, 2, 0.6) }, t + 1, { s: 0.95 });
     },
@@ -900,6 +931,24 @@ const SCENES = {
         ctx.fill();
       }
       sparkle(ctx, sx + 120, sy - 60, t, 2);
+    },
+  },
+  briefing: {
+    bg: "openoffice",
+    draw(ctx, t, v) {
+      // a supervisor with a clipboard briefs a cleaner before the shift
+      const turn = Math.floor(t / 3.2) % 2; // they take turns to talk
+      worker(ctx, 1130, 1260, 1, v.look, { armF: [0.35, 0.6], armB: [0.2, 0.3], head: turn ? 0.06 : -0.02 }, t, { talk: turn === 1 });
+      worker(ctx, 1520, 1260, -1, v.look2, { armF: [1.1, 1.3], armB: [0.25, 0.5] }, t + 0.7, {
+        tabard: false,
+        talk: turn === 0,
+        hand: (c, x, y) => {
+          shape(c, "#a9865c", () => rr(c, x - 40, y - 110, 100, 130, 8), 5);
+          shape(c, "#fff", () => rr(c, x - 30, y - 96, 80, 104, 4), 3);
+          c.fillStyle = "#c9d3da";
+          for (let i = 0; i < 4; i++) c.fillRect(x - 20, y - 82 + i * 22, 60, 8);
+        },
+      });
     },
   },
   thumbs: {
