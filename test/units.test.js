@@ -35,7 +35,7 @@ test("scenes match cleaning-site sentences", () => {
     "MEWP tipping or instability: adhere to the manufacturers load limits.": "mewp",
     "For do not compress glass, sign out key from security for compactor.": "compactor",
     "Blocked or inaccessible fire exits: keep fire exits and routes clear at all times.": "evacuate",
-    "You should watch out for any build-up of materials that could start a fire.": "waste",
+    "You should watch out for any build-up of materials that could start a fire.": "buildup",
     "Musculoskeletal strain: use extendable tools to reduce reaching.": "window",
     "This video takes you through the risk assessment for fire prevention.": null,
     "The assessment identifies five main risks.": null,

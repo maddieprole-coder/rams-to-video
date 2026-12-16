@@ -4,7 +4,7 @@
 // the screen (see scenes.js). A line with no scene of its own keeps the scene
 // before it running; the opening lines get a supervisor briefing a cleaner.
 // A scene keeps playing across sentences about the same thing, and the next
-// scene pushes in from the side. An animated title card opens the video,
+// scene starts on a clean cut with a change of framing. An animated title card opens the video,
 // captions show what is being said, and a thin bar shows how far through it is.
 import { pickScene, drawScene, sceneVariant } from "./scenes.js";
 
@@ -12,7 +12,6 @@ const BRAND = "#1f7a4d";
 const FONT = "'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
 const easeOut = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
-const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -94,28 +93,17 @@ export function animatedScene({ W, H, total, fadeIn, fadeOut, captions, title, s
   for (let k = 1; k < segments.length; k++) segments[k].from = segments[k - 1].to = (segments[k - 1].to + segments[k].from) / 2;
   segments.at(-1).to = total;
 
-  const canvases = [0, 1].map(() => new OffscreenCanvas(W, H));
-  const ctxs = canvases.map((c) => c.getContext("2d"));
-  const SWITCH = 0.7; // seconds for one scene to push the next in
+  // Cut, don't slide: each new scene starts on a cut, and the framing changes
+  // from cut to cut (usual, closer, wider), as an editor would.
+  segments.forEach((g, k) => (g.variant = { ...g.variant, shot: [0, 2, 1][k % 3] }));
 
   return {
     look: (t) => t, // every frame is different
     draw(ctx, t) {
       let k = segments.findIndex((g) => t < g.to);
       if (k < 0) k = segments.length - 1;
-      // Within SWITCH/2 of a boundary, the two scenes either side are pushing.
-      let [from, to] = [segments[k], null];
-      if (segments[k + 1] && t > from.to - SWITCH / 2) to = segments[k + 1];
-      else if (segments[k - 1] && t < from.from + SWITCH / 2) [from, to] = [segments[k - 1], from];
-      drawScene(ctxs[0], from.name, t - from.from, from.variant);
-      if (!to) ctx.drawImage(canvases[0], 0, 0);
-      else {
-        // push: the old scene slides out to the left as the new one comes in
-        const u = easeInOut(Math.min(1, Math.max(0, (t - (to.from - SWITCH / 2)) / SWITCH)));
-        drawScene(ctxs[1], to.name, Math.max(0, t - to.from), to.variant);
-        ctx.drawImage(canvases[0], -u * W, 0);
-        ctx.drawImage(canvases[1], W - u * W, 0);
-      }
+      const seg = segments[k];
+      drawScene(ctx, seg.name, t - seg.from, seg.variant);
 
       // Title card at the start.
       const tIn = 0.35;

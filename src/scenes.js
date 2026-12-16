@@ -1,48 +1,74 @@
-// Cartoon scenes of people doing the job, in a flat 2D explainer style:
-// outlined office cleaners in tabards, on commercial office sites (open-plan
-// office, office washroom, kitchenette, corridor), matching what is said.
+// Cartoon scenes of office cleaners doing the job, in a slick flat style.
 //
-// pickScene(text) chooses a scene for a caption (or null: show the document).
-// drawScene(ctx, name, t, variant) draws it at time t seconds into the scene.
-// Everything is drawn for a 1920 x 1440 frame.
+// Each scene shows how a risk actually turns up on a commercial office site
+// and the cleaner dealing with it the right way, as a short piece of acting:
+// e.g. lifting a liner out of an under-desk bin by its edges, tying it, and
+// carrying it by the knot, away from the legs, to the trolley sack.
+//
+// pickScene(text) chooses a scene for a caption (or null: keep the last one).
+// drawScene(ctx, name, t, variant) draws it at t seconds into the scene.
+// Everything is drawn for a 1920 x 1440 frame and is a pure function of t.
+
+import { person, walkAt, paint, shade, limb } from "./rig.js";
+import * as P from "./props.js";
 
 const W = 1920;
 const H = 1440;
-const FLOOR = 1060; // where the wall meets the floor
-const INK = "#26262b";
-const OUT = 7; // outline width
+const WALL = 1060; // where the wall meets the floor (far side of the room)
+const F = 1262; // where people stand
+const TAU = Math.PI * 2;
 
 // ---------- which scene for which sentence ----------
 
 const RULES = [
-  ["sharps", /sharps|needle|syringe/i],
-  ["compactor", /\b(compact\w*|compress\w*|crush\w*|guarding|interlocks?|balers?)\b/i],
-  ["mewp", /\b(MEWP|scissor lifts?|platforms?|harness\w*|guardrails?|lanyards?|tipping)\b/i],
-  ["training", /\b(train\w*|induction|competent|qualified|awareness)\b/i],
-  ["waste", /\b(flammable|combustible|build-?up)\b/i],
-  ["evacuate", /\b(evacuat\w*|alarm|assembly point|fire exits?|exit routes?|nearest exit|fire)\b/i],
-  ["phone", /\b(999|nine nine nine|ambulance|first aid|call (for|the))\b/i],
-  ["ppe", /\b(gloves?|goggles|ppe|footwear|boots|hard ?hats?|hi-?vis|masks?|eye protection|ear protection|protective)\b/i],
-  ["extraction", /\b(wet extraction|extract\w*|scrubb\w*|scrubber|carpets?|hoses?|machines?|tanks?)\b/i],
-  ["window", /\b(glazing|windows?|glass|squeegee|extendable|poles?|reach\w*)\b/i],
-  ["chemical", /\b(chemicals?|COSHH|disinfect\w*|dilution|bleach|spray\w*|substances?|data sheet|products?)\b/i],
-  ["ladder", /\b(ladders?|heights?|step ?ladders?|fall from)\b/i],
-  ["electric", /\b(electr\w*|cables?|plugs?|sockets?|PAT|RCD|power)\b/i],
-  ["lifting", /\b(lift\w*|manual handling|carry\w*|heavy|loads?|mechanical aids)\b/i],
-  ["ventilate", /\b(ventilat\w*|fumes)\b/i],
-  ["wetfloor", /\b(wet floor|wet surfaces?|slip\w*|spill\w*|mop\w*|warning signs?)\b/i],
-  ["clutter", /\b(trip\w*|clutter\w*|walkways?|housekeeping|obstruct\w*|tidy)\b/i],
-  ["handwash", /\bwash\w* (and dry )?(your )?hands\b|hand hygiene/i],
-  ["waste", /\b(waste|dispos\w*|rubbish|bins?|bags?)\b/i],
-  ["wipe", /\b(clean\w*|wip\w*|cloths?|basins?|toilets?|surfaces?|taps?)\b/i],
-  ["report", /\b(report\w*|supervisor|manager|monitor\w*|near miss\w*|record\w*|defects?)\b/i],
-  ["thumbs", /\b(confirm\w*|understood|declaration|responsibilit\w*)\b/i],
+  ["sharps", /\b(sharps|needles?|syringes?)\b/i],
+  ["compactor", /\b(compact\w*|compress\w*|crush\w*|balers?|interlocks?|guarding)\b/i],
+  ["mewp", /\b(MEWPs?|scissor lifts?|platforms?|harness\w*|guardrails?|lanyards?|overturn\w*|tipping)\b/i],
+  ["ladder", /\b(ladders?|step ?ladders?|heights?|fall(s|ing)? from|working at height)\b/i],
+  ["noise", /\b(noise|noisy|vibration|hearing|ear (protection|defenders)|loud)\b/i],
+  ["hazwaste", /\b(hazardous waste|clinical|contaminated|segregat\w*|biohazard|bodily fluids?|sanitary)\b/i],
+  ["training", /\b(train\w*|induction|toolbox talks?|competent|qualified|awareness|instruct\w*)\b/i],
+  ["buildup", /\b(flammable|combustible|build-?up|accumulat\w*|ignition|heaters?|heating)\b/i],
+  ["evacuate", /\b(evacuat\w*|alarms?|assembly point|fire exits?|exit routes?|escape routes?|fire)\b/i],
+  ["phone", /\b(999|ambulance|emergenc\w*|first aid|call (for|the))\b/i],
+  ["ppe", /\b(gloves?|goggles|ppe|footwear|boots|masks?|eye protection|protective|aprons?|hard ?hats?)\b/i],
+  ["extraction", /\b(wet extraction|extract\w*|carpets?|upholstery|shampoo\w*)\b/i],
+  ["weather", /\b(weather|visibility|low light|rain\w*|wind\w*|ice|icy)\b/i],
+  ["window", /\b(glazing|windows?|glass|squeegee|extendable|poles?|reach\w*|overreach\w*)\b/i],
+  ["ventilate", /\b(ventilat\w*|fumes|vapours?|fresh air)\b/i],
+  ["chemical", /\b(chemicals?|COSHH|disinfect\w*|dilut\w*|bleach|substances?|data sheets?|products?|odou?r)\b/i],
+  ["electric", /\b(electr\w*|plugs?|sockets?|PAT|RCD|power|wires?|shock|frayed|damaged (cables?|leads?|flex\w*))\b/i],
+  ["lifting", /\b(lift\w*|manual handling|carry\w*|heavy|loads?|mechanical aids?|trolleys?|awkward)\b/i],
+  ["wetfloor", /\b(wet floors?|wet surfaces?|slip\w*|spill\w*|mop\w*|warning signs?|signage|signs?)\b/i],
+  ["clutter", /\b(trip\w*|clutter\w*|walkways?|housekeeping|obstruct\w*|tidy|trailing|cables?|hoses?|leads?)\b/i],
+  ["injury", /\b(injur\w*|fractures?|trauma|hernias?|fatal|consequences?|harm|musculoskeletal|strains?|sprains?|back pain)\b/i],
+  ["handwash", /\bwash\w* (and dry )?(your )?hands\b|hand hygiene|welfare/i],
+  ["waste", /\b(waste|dispos\w*|rubbish|bins?|bags?|liners?|recycl\w*)\b/i],
+  ["wipe", /\b(clean\w*|wip\w*|cloths?|basins?|toilets?|surfaces?|taps?|dust\w*|colour[- ]coded)\b/i],
+  ["report", /\b(report\w*|supervisor|manager|near miss\w*|record\w*|defects?|accidents?|incidents?)\b/i],
+  ["inspect", /\b(monitor\w*|review\w*|checks?|checked|inspect\w*|walk-?rounds?|audit\w*|supervis\w*)\b/i],
+  ["thumbs", /\b(confirm\w*|understood|declaration|responsibilit\w*|sign\w*)\b/i],
 ];
 
-export function pickScene(text) {
-  if (/^This video\b/i.test(text)) return null; // the intro keeps the title card
+function match(text) {
   for (const [name, re] of RULES) if (re.test(text)) return name;
   return null;
+}
+
+/**
+ * The scene for a sentence. Hazard lines look like "Noise & vibration: use
+ * low-noise equipment", so the part before the colon (the hazard) decides first.
+ */
+export function pickScene(text) {
+  if (/^This video\b/i.test(text)) return null; // the intro keeps the opening scene
+  const colon = text.indexOf(":");
+  if (colon > 0 && colon < 70) {
+    const hit = match(text.slice(0, colon));
+    // a hazard that is only "an injury" says little to show: the control after the colon is better
+    if (hit === "injury") return match(text.slice(colon + 1)) || hit;
+    if (hit) return hit;
+  }
+  return match(text);
 }
 
 /** A cloth or bin colour named in the sentence (colour-coded cleaning). */
@@ -51,386 +77,183 @@ function namedColour(text) {
   return m ? { red: "#d93a3a", blue: "#2f6fd6", green: "#2e9e57", yellow: "#f2c230" }[m[1].toLowerCase()] : null;
 }
 
-// ---------- drawing helpers ----------
+// ---------- timing helpers ----------
 
-function shape(ctx, fill, draw, line = OUT) {
-  ctx.beginPath();
-  draw();
-  if (fill) {
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
-  if (line) {
-    ctx.lineWidth = line;
-    ctx.strokeStyle = INK;
-    ctx.lineJoin = "round";
-    ctx.stroke();
-  }
-}
-const rr = (ctx, x, y, w, h, r) => ctx.roundRect(x, y, w, h, r);
-const ell = (ctx, x, y, rx, ry, rot = 0) => ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
-
-/** A thick limb with an outline, through a list of points. */
-function stroke(ctx, pts, width, colour) {
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  for (const [w, c] of [
-    [width + OUT * 2, INK],
-    [width, colour],
-  ]) {
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (const p of pts.slice(1)) ctx.lineTo(p[0], p[1]);
-    ctx.lineWidth = w;
-    ctx.strokeStyle = c;
-    ctx.stroke();
-  }
-}
-
-const wave = (t, speed = 1, phase = 0) => Math.sin(t * Math.PI * 2 * speed + phase);
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
-const pop = (t, at) => {
-  // springy 0 -> 1 scale for things appearing
-  const x = clamp01((t - at) / 0.45);
-  return x === 0 ? 0 : 1 + Math.sin(x * Math.PI) * 0.25 * (1 - x) - (1 - easeOut(x)) * 0.9;
-};
+const lerp = (a, b, u) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * u) : a + (b - a) * u);
 
-// ---------- the character ----------
-
-// "Idle life" added to every pose, so nobody stands like a statue: slow
-// breathing, a little weight shift, small head and arm movements, and hand
-// gestures while talking. Each person gets their own timing (phase).
-const TAU = Math.PI * 2;
-function alive(pose, t, seed, talk) {
-  const ph = (seed * 0.731) % TAU;
-  const sn = (f, k = 0) => Math.sin(t * TAU * f + ph * (1 + k));
-  const arm = (a, def, amp, k) => {
-    const [s0, e0] = a || def;
-    return [s0 + amp * (0.6 * sn(0.31, k) + 0.4 * sn(0.53, k + 1)), e0 + amp * 1.3 * sn(0.41, k + 2)];
-  };
-  // talking: the front hand moves in beats, as people do when they explain
-  const beat = talk ? 0.16 * Math.max(0, sn(0.55, 3)) * (0.6 + 0.4 * sn(1.7, 4)) : 0;
-  const armF = arm(pose.armF, [0.1, 0.2], 0.045, 0);
-  armF[0] += beat;
-  armF[1] += beat * 1.4;
-  return {
-    ...pose,
-    lean: (pose.lean || 0) + 0.02 * sn(0.19, 5),
-    head: (pose.head || 0) + 0.045 * sn(0.23, 6) + (talk ? 0.03 * sn(1.3, 7) : 0),
-    armF,
-    armB: arm(pose.armB, [0.2, 0.3], 0.035, 8),
-    breathe: Math.sin(t * TAU * 0.28 + ph),
-  };
+/** Value at time t from keyframes [[time, value], ...], eased between, held outside. */
+function key(t, keys) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    if (t < keys[i][0]) {
+      const [t0, a] = keys[i - 1];
+      const [t1, b] = keys[i];
+      return lerp(a, b, easeInOut((t - t0) / (t1 - t0)));
+    }
+  }
+  return keys.at(-1)[1];
 }
+/** 0..1 over [a, b], eased. */
+const span = (t, a, b) => easeInOut(clamp01((t - a) / (b - a)));
+/** Time into a repeating cycle that starts at `from`. */
+const cycle = (t, from, period) => (t < from ? 0 : (t - from) % period);
 
-// Cleaners: tabard over a long-sleeved top, dark work trousers.
+// ---------- people ----------
+
 const LOOKS = [
-  { skin: "#f1c6a5", hair: "#7a4a24", glasses: false, female: true, tabard: "#1f8a8a", top: "#eef1f4", trousers: "#2b2f3a" },
-  { skin: "#c98e63", hair: "#2a1d16", glasses: true, female: false, tabard: "#5a3f8f", top: "#30343f", trousers: "#2b2f3a" },
-  { skin: "#8d5a3b", hair: "#141414", glasses: false, female: true, tabard: "#2a5aa8", top: "#eef1f4", trousers: "#23262e" },
-  { skin: "#e9b48f", hair: "#c9a15a", glasses: true, female: false, tabard: "#1f8a8a", top: "#30343f", trousers: "#2b2f3a" },
+  { seed: 1, skin: "#f3cba9", hair: "#7a4a24", hairStyle: "ponytail", glasses: false, tabard: "#1f8a8a", top: "#eef1f4", trousers: "#2b2f3a" },
+  { seed: 2, skin: "#c98e63", hair: "#2a1d16", hairStyle: "short", glasses: true, tabard: "#5a3f8f", top: "#30343f", trousers: "#2b2f3a" },
+  { seed: 3, skin: "#8d5a3b", hair: "#141414", hairStyle: "curly", glasses: false, tabard: "#2a5aa8", top: "#eef1f4", trousers: "#23262e" },
+  { seed: 4, skin: "#e9b48f", hair: "#c9a15a", hairStyle: "bob", glasses: true, tabard: "#1f8a8a", top: "#30343f", trousers: "#2b2f3a" },
 ];
-const NITRILE = "#3f7fe0"; // disposable gloves
-
-/**
- * Draw a worker standing on the floor at x, facing dir (1 right, -1 left).
- * pose angles are radians: 0 points straight down, positive swings forward.
- *  arm: [shoulder, elbow]  leg: [hip, knee]  lean: torso tilt forward
- * hand(ctx, x, y, angle) draws whatever the front hand holds.
- */
-function worker(ctx, x, floorY, dir, look, pose, t, { tabard = true, gloves = null, goggles = false, hand, backHand, talk = false, s = 1 } = {}) {
-  gloves = gloves || look.skin;
-  pose = alive(pose, t, look.skin.charCodeAt(2) * 7 + look.hair.charCodeAt(3) * 3 + floorY, talk); // stable per person, not per position
-  const L = { thigh: 120, shin: 118, upper: 96, fore: 92, torso: 210 };
-  const legB = pose.legB || [0, 0];
-  const legF = pose.legF || [0, 0];
-  const legH = (l) => L.thigh * Math.cos(l[0]) + L.shin * Math.cos(l[0] + l[1]);
-  const hipY = -Math.max(legH(legB), legH(legF)) - 22;
-
-  ctx.save();
-  ctx.translate(x, floorY);
-  ctx.scale(dir * s, s);
-
-  const legPts = (l, off) => {
-    const k = [off + Math.sin(l[0]) * L.thigh, hipY + Math.cos(l[0]) * L.thigh];
-    const f = [k[0] + Math.sin(l[0] + l[1]) * L.shin, k[1] + Math.cos(l[0] + l[1]) * L.shin];
-    return [[off, hipY], k, f];
-  };
-  const boot = (f) => shape(ctx, "#1d1f24", () => rr(ctx, f[0] - 24, f[1] - 6, 66, 28, 12));
-
-  // back leg, back arm (slightly darker), torso, front leg, head, front arm
-  const back = legPts(legB, -14);
-  stroke(ctx, back, 46, shade(look.trousers, -10));
-  boot(back[2]);
-
-  const lift = (pose.breathe || 0) * 3.5;
-  ctx.save();
-  ctx.translate(0, hipY - lift);
-  ctx.rotate(pose.lean || 0);
-  const sh = [6, -L.torso + 30]; // shoulder
-  const armPts = (a) => {
-    const e = [sh[0] + Math.sin(a[0]) * L.upper, sh[1] + Math.cos(a[0]) * L.upper];
-    const h = [e[0] + Math.sin(a[0] + a[1]) * L.fore, e[1] + Math.cos(a[0] + a[1]) * L.fore];
-    return [sh, e, h];
-  };
-  const armB = armPts(pose.armB || [0.2, 0.3]);
-  stroke(ctx, armB, 34, shade(look.top, -24));
-  if (backHand) backHand(ctx, armB[2][0], armB[2][1], (pose.armB || [0])[0] + (pose.armB || [0, 0])[1]);
-  shape(ctx, gloves, () => ell(ctx, armB[2][0], armB[2][1], 20, 20));
-  ctx.restore();
-
-  const front = legPts(legF, 14);
-  stroke(ctx, front, 46, look.trousers);
-  boot(front[2]);
-
-  ctx.save();
-  ctx.translate(0, hipY - lift);
-  ctx.rotate(pose.lean || 0);
-  // torso: top, then the tabard over it (longer, with a V neck, side tie, pocket and badge)
-  shape(ctx, look.top, () => rr(ctx, -50, -L.torso, 106, L.torso + 20, 30));
-  if (tabard) {
-    shape(ctx, look.tabard, () => {
-      ctx.moveTo(-46, -L.torso + 6);
-      ctx.lineTo(-6, -L.torso + 6);
-      ctx.lineTo(10, -L.torso + 46);
-      ctx.lineTo(26, -L.torso + 6);
-      ctx.lineTo(58, -L.torso + 6);
-      ctx.quadraticCurveTo(64, -60, 62, 54);
-      ctx.lineTo(-54, 54);
-      ctx.quadraticCurveTo(-56, -60, -46, -L.torso + 6);
-      ctx.closePath();
-    });
-    ctx.fillStyle = shade(look.tabard, -30);
-    ctx.fillRect(-54, -60, 116, 12); // side tie
-    shape(ctx, shade(look.tabard, 14), () => rr(ctx, 4, -8, 46, 40, 6), 4); // pocket
-    shape(ctx, "#ffffff", () => rr(ctx, 22, -L.torso + 62, 30, 22, 5), 3); // badge
-    ctx.fillStyle = look.tabard;
-    ctx.beginPath();
-    ell(ctx, 37, -L.torso + 73, 7, 7);
-    ctx.fill();
-  }
-  // head
-  ctx.save();
-  ctx.translate(14, -L.torso - 58);
-  ctx.rotate(pose.head || 0);
-  shape(ctx, look.skin, () => rr(ctx, -16, 30, 32, 34, 8)); // neck
-  if (look.female) shape(ctx, look.hair, () => ell(ctx, -58, 14, 26, 44, 0.3));
-  shape(ctx, look.skin, () => ell(ctx, 0, 0, 58, 64));
-  shape(ctx, look.hair, () => {
-    ctx.moveTo(-58, 4);
-    ctx.quadraticCurveTo(-60, -60, 0, -62);
-    ctx.quadraticCurveTo(-30, -30, -34, 10);
-    ctx.closePath();
-  }, 4);
-  shape(ctx, look.skin, () => ell(ctx, -22, 6, 12, 16)); // ear
-  const blink = t % 3.7 < 0.12;
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ell(ctx, 28, -4, 7, blink ? 1.5 : 10);
-  ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = INK;
-  ctx.beginPath();
-  ctx.moveTo(16, -24);
-  ctx.lineTo(42, -22);
-  ctx.stroke(); // brow
-  ctx.beginPath();
-  ctx.moveTo(56, 2);
-  ctx.quadraticCurveTo(66, 14, 54, 18);
-  ctx.stroke(); // nose
-  const open = talk ? Math.max(0, wave(t, 3.1) * 0.6 + wave(t, 4.7, 1) * 0.4) * Math.max(0, 0.3 + wave(t, 0.4)) * 12 : 0;
-  shape(ctx, open > 2 ? "#7a2626" : null, () => {
-    ctx.moveTo(28, 32);
-    ctx.quadraticCurveTo(42, 40 + open, 52, 30);
-    if (open > 2) ctx.closePath();
-  }, 5);
-  if (look.glasses || goggles) {
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = INK;
-    ctx.fillStyle = goggles ? "rgba(140,210,255,0.45)" : "rgba(255,255,255,0.15)";
-    ctx.beginPath();
-    rr(ctx, 12, -18, 40, 30, 10);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(12, -6);
-    ctx.lineTo(-20, -8);
-    ctx.stroke();
-  }
-  // hair on top
-  shape(ctx, look.hair, () => {
-    ctx.moveTo(-60, 6);
-    ctx.bezierCurveTo(-70, -80, 50, -96, 60, -26);
-    ctx.quadraticCurveTo(30, -44, 8, -34);
-    ctx.quadraticCurveTo(-30, -30, -40, 14);
-    ctx.closePath();
-  }, 5);
-  ctx.restore();
-  // front arm
-  const armF = armPts(pose.armF || [0.1, 0.2]);
-  stroke(ctx, armF, 34, look.top);
-  if (hand) hand(ctx, armF[2][0], armF[2][1], (pose.armF || [0, 0])[0] + (pose.armF || [0, 0])[1]);
-  shape(ctx, gloves, () => ell(ctx, armF[2][0], armF[2][1], 21, 21));
-  ctx.restore();
-  ctx.restore();
-}
-
-function shade(hex, amt) {
-  const n = parseInt(hex.slice(1), 16);
-  const c = (v) => Math.max(0, Math.min(255, v + amt));
-  return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`;
-}
-
-const easeInOutQ = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
-const walk = (t, speed = 1.4, size = 0.45) => {
-  const p = wave(t, speed);
-  return {
-    legF: [p * size, Math.max(0, -p) * -0.6],
-    legB: [-p * size, Math.max(0, p) * -0.6],
-    armF: [-p * 0.5, 0.4],
-    armB: [p * 0.5, 0.4],
-  };
-};
+// the supervisor wears a plain shirt, no tabard
+const BOSS = { seed: 9, skin: "#d7a27c", hair: "#3b2a20", hairStyle: "buzz", glasses: false, tabard: "#000000", top: "#3a5068", trousers: "#262a33" };
+// an office worker passing by
+const OFFICE = { seed: 11, skin: "#f0c8a8", hair: "#a0522d", hairStyle: "bob", glasses: false, tabard: "#000000", top: "#c75b5b", trousers: "#3a3f4b" };
+const NITRILE = "#4f86e8";
 
 // ---------- backgrounds (drawn once, then reused) ----------
+// Wall and far furniture only; anything a person touches is drawn in the
+// scene at the person's depth, so hands meet it.
 
-function brickWall(g) {
-  g.fillStyle = "#c4563b";
-  g.fillRect(0, 0, W, FLOOR);
-  g.fillStyle = "#d9d2c5";
-  const bw = 120;
-  const bh = 48;
-  for (let row = 0, y = 0; y < FLOOR; row++, y += bh) {
-    g.fillRect(0, y, W, 6);
-    for (let x = row % 2 ? -bw / 2 : 0; x < W; x += bw) g.fillRect(x, y, 6, bh);
-  }
-  g.fillStyle = "rgba(255,255,255,0.08)";
-  for (let i = 0; i < 90; i++) g.fillRect(((i * 397) % W) + 8, ((i * 263) % FLOOR) + 8, 100, 10);
+function wallAndFloor(g, wall, floorTop, floorBottom, skirting = "#c9d1d8") {
+  const wg = g.createLinearGradient(0, 0, 0, WALL);
+  wg.addColorStop(0, shade(wall, 6));
+  wg.addColorStop(1, shade(wall, -4));
+  g.fillStyle = wg;
+  g.fillRect(0, 0, W, WALL);
+  const fg = g.createLinearGradient(0, WALL, 0, H);
+  fg.addColorStop(0, floorTop);
+  fg.addColorStop(1, floorBottom);
+  g.fillStyle = fg;
+  g.fillRect(0, WALL, W, H - WALL);
+  g.fillStyle = skirting;
+  g.fillRect(0, WALL - 16, W, 18);
+  g.fillStyle = "rgba(20,30,50,0.10)";
+  g.fillRect(0, WALL + 2, W, 10);
 }
 
-function floor(g, colour = "#a7a9ad", line = "#8f9196") {
-  const gr = g.createLinearGradient(0, FLOOR, 0, H);
-  gr.addColorStop(0, shade(colour, -12));
-  gr.addColorStop(1, shade(colour, 14));
-  g.fillStyle = gr;
-  g.fillRect(0, FLOOR, W, H - FLOOR);
-  g.fillStyle = line;
-  g.fillRect(0, FLOOR, W, 10);
+function deskFar(g, x) {
+  // a desk against the far wall, with a monitor
+  paint(g, "#e6e0d4", () => g.roundRect(x, 880, 420, 26, 6), 3);
+  for (const dx of [20, 384]) paint(g, "#98a1aa", () => g.roundRect(x + dx, 906, 16, 170, 4), 3);
+  paint(g, "#2f3440", () => g.roundRect(x + 130, 720, 200, 130, 10), 3);
+  g.fillStyle = "#6fa3cf";
+  g.fillRect(x + 142, 732, 176, 106);
+  paint(g, "#2f3440", () => g.roundRect(x + 214, 848, 32, 34, 4), 3);
 }
 
-function tiles(g) {
-  g.fillStyle = "#e9f1f5";
-  g.fillRect(0, 0, W, FLOOR);
-  g.strokeStyle = "#c9d6de";
-  g.lineWidth = 4;
-  for (let y = 0; y < FLOOR; y += 90) {
-    g.beginPath();
-    g.moveTo(0, y);
-    g.lineTo(W, y);
-    g.stroke();
-  }
-  for (let x = 0; x < W; x += 90) {
-    g.beginPath();
-    g.moveTo(x, 0);
-    g.lineTo(x, FLOOR);
-    g.stroke();
-  }
-  g.fillStyle = "#5c8fb0";
-  g.fillRect(0, FLOOR - 70, W, 70);
-}
-
-function box(g, x, y, w, h, c = "#c9a36b") {
-  shape(g, c, () => g.rect(x, y, w, h), 5);
-  g.fillStyle = shade(c, -25);
-  g.fillRect(x + w * 0.42, y, w * 0.16, h * 0.35);
-  g.fillStyle = "#f3efe6";
-  g.fillRect(x + w * 0.62, y + h * 0.5, w * 0.24, h * 0.16);
-}
-
-function desk(g, x, y) {
-  shape(g, "#e8e2d6", () => rr(g, x, y, 460, 30, 6), 6);
-  shape(g, "#8e959d", () => rr(g, x + 20, y + 30, 18, FLOOR + 80 - y - 30, 4), 5);
-  shape(g, "#8e959d", () => rr(g, x + 420, y + 30, 18, FLOOR + 80 - y - 30, 4), 5);
-  shape(g, "#2b2f3a", () => rr(g, x + 140, y - 170, 220, 140, 10), 6); // monitor
-  g.fillStyle = "#5b8db8";
-  g.fillRect(x + 152, y - 158, 196, 116);
-  shape(g, "#2b2f3a", () => rr(g, x + 236, y - 32, 28, 34, 4), 4);
-}
-
-function plant(g, x, y) {
-  shape(g, "#d9d4c7", () => rr(g, x - 50, y - 110, 100, 110, 10), 6);
-  for (let i = 0; i < 7; i++) shape(g, i % 2 ? "#3f8f4f" : "#4fa85f", () => ell(g, x + (i - 3) * 24, y - 170 - (i % 3) * 30, 26, 70, (i - 3) * 0.25), 5);
+function plantFar(g, x) {
+  paint(g, "#e4dfd3", () => g.roundRect(x - 44, 980, 88, 96, 10), 3);
+  for (let i = 0; i < 7; i++) paint(g, i % 2 ? "#3f8f5b" : "#56a86e", () => g.ellipse(x + (i - 3) * 20, 920 - (i % 3) * 26, 22, 60, (i - 3) * 0.25, 0, TAU), 3);
 }
 
 const BACKGROUNDS = {
   openoffice(g) {
-    g.fillStyle = "#eef1f3";
-    g.fillRect(0, 0, W, FLOOR);
-    // floor-to-ceiling windows with a city outside
-    shape(g, "#bfe0f2", () => rr(g, 80, 90, W - 160, 640, 6), 8);
-    g.fillStyle = "#a9c9dc";
-    for (let i = 0; i < 12; i++) g.fillRect(120 + i * 150, 730 - 120 - ((i * 73) % 260), 110, 120 + ((i * 73) % 260));
-    g.strokeStyle = INK;
-    g.lineWidth = 8;
-    for (let x = 80 + (W - 160) / 4; x < W - 100; x += (W - 160) / 4) {
-      g.beginPath();
-      g.moveTo(x, 90);
-      g.lineTo(x, 730);
-      g.stroke();
-    }
-    floor(g, "#7f8c99", "#5f6b77"); // carpet
-    desk(g, 130, 880);
-    desk(g, 1330, 880);
-    plant(g, 1000, FLOOR + 20);
+    wallAndFloor(g, "#eef1f4", "#8593a1", "#9ba8b4");
+    paint(g, "#c3e2f4", () => g.roundRect(90, 110, W - 180, 600, 8), 5);
+    g.fillStyle = "#aecbdd";
+    for (let i = 0; i < 12; i++) g.fillRect(130 + i * 148, 710 - 120 - ((i * 73) % 250), 104, 120 + ((i * 73) % 250));
+    g.fillStyle = "rgba(255,255,255,0.35)";
+    for (let i = 0; i < 4; i++) g.fillRect(200 + i * 420, 110, 60, 600);
+    g.fillStyle = "#c9d1d8";
+    for (let x = 90 + (W - 180) / 4; x < W - 100; x += (W - 180) / 4) g.fillRect(x - 5, 110, 10, 600);
+    deskFar(g, 150);
+    deskFar(g, 1350);
+    plantFar(g, 960);
   },
   kitchen(g) {
-    g.fillStyle = "#f2efe9";
-    g.fillRect(0, 0, W, FLOOR);
-    floor(g, "#b8b2a7", "#9a948a");
-    shape(g, "#ffffff", () => rr(g, 980, 200, 840, 220, 8), 6); // wall cupboards
-    shape(g, "#ffffff", () => rr(g, 980, 720, 840, FLOOR - 720 + 60, 8), 6); // base units
-    shape(g, "#5d6673", () => rr(g, 960, 690, 880, 40, 6), 6); // worktop
-    shape(g, "#c9d1d8", () => rr(g, 1500, 696, 220, 24, 6), 4); // sink
-    shape(g, "#b9c2c8", () => rr(g, 1600, 610, 20, 86, 8), 5); // tap
-    shape(g, "#e0e4e8", () => rr(g, 120, 300, 260, FLOOR - 300 + 60, 10), 6); // fridge
+    wallAndFloor(g, "#f3efe8", "#b9b2a6", "#cbc5ba");
+    for (let i = 0; i < 4; i++) paint(g, "#ffffff", () => g.roundRect(1040 + i * 200, 230, 190, 230, 8), 3); // wall cupboards
+    g.fillStyle = "#dfe7ec";
+    g.fillRect(1040, 470, 800, 200); // splashback tiles
+    paint(g, "#e2e6ea", () => g.roundRect(120, 320, 250, WALL - 320, 10), 3); // fridge
+    paint(g, "#f5f7f8", () => g.roundRect(520, 380, 220, 150, 10), 3); // notice board
+    g.fillStyle = "#f2c230";
+    g.fillRect(540, 400, 80, 60);
   },
   washroom(g) {
-    tiles(g);
-    floor(g, "#b7c3cc", "#93a3ad");
-    for (const x of [80, 380]) {
-      shape(g, "#8fb3c9", () => rr(g, x, 300, 250, FLOOR - 300, 8), 6);
-      shape(g, "#d0dfe8", () => ell(g, x + 210, 700, 12, 12), 4);
+    wallAndFloor(g, "#e8f0f4", "#b5c1ca", "#c9d3da");
+    g.strokeStyle = "#d3dee5";
+    g.lineWidth = 3;
+    for (let y = 0; y < WALL; y += 80) g.beginPath(), g.moveTo(0, y), g.lineTo(W, y), g.stroke();
+    for (let x = 0; x < W; x += 80) g.beginPath(), g.moveTo(x, 0), g.lineTo(x, WALL), g.stroke();
+    for (const x of [80, 360]) {
+      paint(g, "#8fb3c9", () => g.roundRect(x, 330, 240, WALL - 330, 8), 4); // cubicle doors
+      paint(g, "#d0dfe8", () => g.arc(x + 206, 700, 10, 0, TAU), 3);
     }
-    shape(g, "#ffffff", () => rr(g, 1500, 560, 300, 90, 30), 6); // basin
-    shape(g, "#b9c2c8", () => rr(g, 1630, 500, 24, 70, 8), 5); // tap
-    shape(g, "#d8eef8", () => rr(g, 1520, 230, 260, 260, 16), 6); // mirror
+    paint(g, "#dbeef8", () => g.roundRect(1290, 300, 420, 380, 16), 4); // mirror
+    g.fillStyle = "rgba(255,255,255,0.5)";
+    g.fillRect(1330, 330, 40, 300);
   },
   corridor(g) {
-    g.fillStyle = "#e6eaee";
-    g.fillRect(0, 0, W, FLOOR);
-    g.fillStyle = "#b6bec6";
-    g.fillRect(0, FLOOR - 30, W, 30);
-    floor(g, "#7f8c99", "#5f6b77");
-    for (const x of [200, 1500]) shape(g, "rgba(190,225,240,0.9)", () => rr(g, x, 420, 260, FLOOR - 420, 6), 6); // glass doors
-    shape(g, "#d73a32", () => rr(g, 900, 560, 70, 70, 10), 5); // call point
+    wallAndFloor(g, "#e7ebef", "#8593a1", "#9ba8b4");
+    for (const x of [150, 1480]) paint(g, "rgba(190,225,240,0.95)", () => g.roundRect(x, 420, 280, WALL - 420, 6), 4);
+    paint(g, "#d73a32", () => g.roundRect(905, 600, 70, 70, 10), 3); // call point
     g.fillStyle = "#fff";
-    g.fillRect(915, 575, 40, 40);
+    g.fillRect(920, 615, 40, 40);
+    paint(g, "#1e9b4f", () => g.roundRect(1470, 300, 300, 100, 12), 3); // fire exit sign
+    g.fillStyle = "#fff";
+    g.font = "800 46px 'Segoe UI', Arial, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("FIRE EXIT →", 1620, 352);
   },
   office(g) {
-    g.fillStyle = "#dfe7ec";
-    g.fillRect(0, 0, W, FLOOR);
-    floor(g, "#9aa5ad", "#7e8a92");
-    shape(g, "#bfe3f5", () => rr(g, 1180, 180, 560, 420, 10), 8);
-    g.strokeStyle = INK;
-    g.lineWidth = 6;
-    g.beginPath();
-    g.moveTo(1460, 180);
-    g.lineTo(1460, 600);
-    g.stroke();
-    shape(g, "#a9865c", () => rr(g, 120, 760, 620, 40, 8), 6);
-    shape(g, "#a9865c", () => rr(g, 150, 800, 30, FLOOR - 800 + 60, 4), 5);
-    shape(g, "#a9865c", () => rr(g, 680, 800, 30, FLOOR - 800 + 60, 4), 5);
+    wallAndFloor(g, "#e1e8ed", "#9aa5ad", "#adb7be");
+    paint(g, "#c3e2f4", () => g.roundRect(1160, 200, 560, 380, 10), 5);
+    g.fillStyle = "#c9d1d8";
+    g.fillRect(1435, 200, 10, 380);
+    paint(g, "#f5f7f8", () => g.roundRect(200, 330, 300, 200, 8), 3); // notice board
+    g.fillStyle = "#cfd8df";
+    for (let i = 0; i < 4; i++) g.fillRect(226, 360 + i * 40, 200 - i * 30, 14);
+  },
+  binstore(g) {
+    // outside, behind the building: brick wall and paving
+    g.fillStyle = "#c97f5d";
+    g.fillRect(0, 0, W, WALL);
+    g.fillStyle = "#b46e4f";
+    for (let row = 0, y = 0; y < WALL; row++, y += 52) {
+      g.fillRect(0, y, W, 5);
+      for (let x = row % 2 ? -64 : 0; x < W; x += 128) g.fillRect(x, y, 5, 52);
+    }
+    const fg = g.createLinearGradient(0, WALL, 0, H);
+    fg.addColorStop(0, "#9c9a94");
+    fg.addColorStop(1, "#b3b1ab");
+    g.fillStyle = fg;
+    g.fillRect(0, WALL, W, H - WALL);
+    g.fillStyle = "rgba(20,30,50,0.12)";
+    g.fillRect(0, WALL, W, 12);
+  },
+  cupboard(g) {
+    // cleaner's store room: shelves of supplies
+    wallAndFloor(g, "#e9ecef", "#a3abb2", "#b6bdc3");
+    for (const y of [380, 620, 860]) paint(g, "#c7ced5", () => g.roundRect(160, y, 760, 22, 4), 3);
+    const items = [
+      [210, 380, "#2f6fd6"],
+      [300, 380, "#2f6fd6"],
+      [420, 380, "#f2c230"],
+      [560, 380, "#d6332f"],
+      [700, 380, "#2e9e57"],
+      [230, 620, "#ffffff"],
+      [380, 620, "#ffffff"],
+      [560, 620, "#8fc6e8"],
+      [720, 620, "#8fc6e8"],
+    ];
+    for (const [x, y, c] of items) paint(g, c, () => g.roundRect(x, y - 110, 80, 110, 10), 3);
+    paint(g, "#ffffff", () => g.roundRect(1150, 300, 420, 300, 8), 3); // COSHH board
+    g.fillStyle = "#d6332f";
+    g.fillRect(1150, 300, 420, 60);
+    g.fillStyle = "#fff";
+    g.font = "800 40px 'Segoe UI', Arial, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("COSHH", 1360, 332);
+    g.fillStyle = "#cfd8df";
+    for (let i = 0; i < 5; i++) g.fillRect(1180, 390 + i * 40, 340 - i * 40, 14);
   },
 };
 
@@ -444,520 +267,1195 @@ function background(name) {
   return bgCache.get(name);
 }
 
-// ---------- props ----------
+// ---------- furniture at the people's depth ----------
 
-function wetFloorSign(ctx, x, y, s = 1) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(s, s);
-  shape(ctx, "#f5c518", () => {
-    ctx.moveTo(-90, 0);
-    ctx.lineTo(-40, -300);
-    ctx.lineTo(40, -300);
-    ctx.lineTo(90, 0);
-    ctx.closePath();
-  });
-  shape(ctx, "#f5c518", () => {
-    ctx.moveTo(-40, -300);
-    ctx.lineTo(0, -330);
-    ctx.lineTo(40, -300);
-  });
-  shape(ctx, "#fff", () => {
-    ctx.moveTo(0, -250);
-    ctx.lineTo(45, -170);
-    ctx.lineTo(-45, -170);
-    ctx.closePath();
-  }, 5);
-  ctx.fillStyle = INK;
-  ctx.font = "800 34px Arial, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("!", 0, -182);
-  ctx.font = "800 26px Arial, sans-serif";
-  ctx.fillText("WET", 0, -110);
-  ctx.fillText("FLOOR", 0, -78);
-  ctx.restore();
+/** Kitchen worktop on the right: top at y 930 from x0 to the edge. */
+function worktop(ctx, x0, top = 930) {
+  P.shadow(ctx, x0 + 400, F, 900, 0.12);
+  paint(ctx, "#ffffff", () => ctx.roundRect(x0, top + 20, 1000, F - top - 20, 6), 3);
+  for (let x = x0 + 30; x < x0 + 900; x += 220) paint(ctx, "#eef1f4", () => ctx.roundRect(x, top + 50, 190, F - top - 70, 6), 2);
+  paint(ctx, "#5d6673", () => ctx.roundRect(x0 - 10, top, 1020, 26, 6), 3);
 }
 
-function tick(ctx, x, y, s) {
-  if (s <= 0) return;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(s, s);
-  shape(ctx, "#2e9e57", () => ell(ctx, 0, 0, 56, 56), 6);
-  ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 14;
-  ctx.lineCap = "round";
+/** Washroom vanity with a basin and tap on the right. Returns the tap's spout point. */
+function vanity(ctx, x0, top = 930) {
+  P.shadow(ctx, x0 + 300, F, 700, 0.12);
+  paint(ctx, "#d9dee3", () => ctx.roundRect(x0, top + 22, 800, F - top - 22, 6), 3);
+  paint(ctx, "#f4f6f8", () => ctx.roundRect(x0 - 10, top, 820, 28, 10), 3);
+  paint(ctx, "#ffffff", () => ctx.ellipse(x0 + 190, top + 6, 120, 24, 0, 0, TAU), 3); // basin
+  ctx.fillStyle = "#e3edf3";
   ctx.beginPath();
-  ctx.moveTo(-24, 2);
-  ctx.lineTo(-6, 22);
-  ctx.lineTo(28, -20);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function bubble(ctx, x, y, text, s = 1, w = 230) {
-  if (s <= 0) return;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(s, s);
-  shape(ctx, "#fff", () => {
-    rr(ctx, -w / 2, -110, w, 110, 30);
-    ctx.moveTo(-30, -2);
-    ctx.lineTo(-60, 50);
-    ctx.lineTo(10, -2);
-  });
-  ctx.fillStyle = INK;
-  ctx.font = "800 64px Arial, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(text, 0, -34);
-  ctx.restore();
-}
-
-function puddle(ctx, x, y, t) {
-  ctx.fillStyle = "rgba(120,180,230,0.55)";
-  ctx.beginPath();
-  ell(ctx, x, y, 260, 46);
+  ctx.ellipse(x0 + 190, top + 8, 100, 16, 0, 0, TAU);
   ctx.fill();
-  ctx.fillStyle = `rgba(255,255,255,${0.45 + 0.25 * wave(t, 0.7)})`;
-  ctx.beginPath();
-  ell(ctx, x - 80, y - 10, 70, 10);
-  ctx.fill();
+  limb(ctx, [[x0 + 190, top - 4], [x0 + 190, top - 70], [x0 + 150, top - 70]], 12, "#b9c2c8");
+  return [x0 + 150, top - 64];
 }
 
-function sparkle(ctx, x, y, t, phase = 0) {
-  const a = Math.max(0, wave(t, 1.2, phase));
-  if (a <= 0) return;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(a, a);
-  ctx.fillStyle = "#fff";
-  ctx.strokeStyle = "#f2c230";
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const r = i % 2 ? 10 : 34;
-    const ang = (i * Math.PI) / 4;
-    ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
+/** The cleaner's trolley: a sack on a hoop on the right, buckets and bottles. */
+function cleanersTrolley(ctx, x, sack = 0.4) {
+  P.shadow(ctx, x, F, 360, 0.15);
+  paint(ctx, "#f2c230", () => ctx.roundRect(x - 170, F - 60, 340, 30, 8), 3);
+  for (const dx of [-140, 140]) paint(ctx, "#2b2f3a", () => ctx.arc(x + dx, F - 16, 16, 0, TAU), 3);
+  limb(ctx, [[x - 160, F - 50], [x - 160, F - 360]], 12, "#5d6673");
+  paint(ctx, "#2f3440", () => ctx.roundRect(x - 20, F - 360 + (1 - sack) * 60, 190, 320 - (1 - sack) * 60, 30), 3); // full sack
+  limb(ctx, [[x - 30, F - 360], [x + 180, F - 360]], 12, "#5d6673"); // hoop
+  paint(ctx, "#d6332f", () => ctx.roundRect(x - 150, F - 160, 110, 100, 10), 3);
+  paint(ctx, "#2f6fd6", () => ctx.roundRect(x - 140, F - 230, 40, 70, 8), 3);
+  paint(ctx, "#2e9e57", () => ctx.roundRect(x - 92, F - 220, 40, 60, 8), 3);
 }
 
-function sprayBottle(ctx, x, y) {
-  shape(ctx, "#f1f6fa", () => rr(ctx, x - 26, y - 10, 52, 90, 12), 5);
-  shape(ctx, "#2f6fd6", () => rr(ctx, x - 18, y - 46, 36, 40, 6), 5);
-  shape(ctx, "#2f6fd6", () => rr(ctx, x + 8, y - 46, 46, 16, 4), 5);
-  // hazard diamond
-  ctx.save();
-  ctx.translate(x, y + 36);
-  ctx.rotate(Math.PI / 4);
-  shape(ctx, "#fff", () => ctx.rect(-14, -14, 28, 28), 4);
-  ctx.restore();
-  ctx.strokeStyle = "#d6332f";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(x - 8, y + 28, 16, 16);
-}
-
-function mist(ctx, x, y, t) {
-  for (let i = 0; i < 14; i++) {
-    const p = (t * 1.6 + i / 14) % 1;
-    ctx.fillStyle = `rgba(170,215,245,${0.7 * (1 - p)})`;
-    ctx.beginPath();
-    ell(ctx, x + p * 260, y + Math.sin(i * 7) * p * 70, 8 + p * 26, 8 + p * 26);
-    ctx.fill();
-  }
-}
-
-// ---------- scenes ----------
-// Each scene: background name, and draw(ctx, t, v) where v = {look, look2, colour}.
+// ---------- the scenes ----------
+// Each scene: bg, optional zoom, draw(ctx, t, v). v = { look, look2, colour }.
 
 const SCENES = {
-  wetfloor: {
-    bg: "washroom",
-    draw(ctx, t, v) {
-      puddle(ctx, 1080, 1230, t);
-      wetFloorSign(ctx, 1500, 1260, 1.1 * pop(t, 0.2) || 0.001);
-      const sweep = wave(t, 0.8);
-      worker(ctx, 760, 1260, 1, v.look, { lean: 0.25, armF: [0.9 + sweep * 0.25, 0.5], armB: [0.6 + sweep * 0.2, 0.9], legF: [0.25, -0.2], legB: [-0.25, -0.1] }, t, {
-        gloves: NITRILE,
-        hand: (c, x, y) => {
-          stroke(c, [[x - 40, y - 140], [x + 150, y + 270]], 14, "#a5743d");
-          shape(c, "#e7e2d3", () => rr(c, x + 100, y + 256, 140, 40, 12), 5);
-        },
-      });
-      // yellow mop bucket with wringer
-      shape(ctx, "#f2c230", () => rr(ctx, 360, 1100, 220, 150, 16));
-      shape(ctx, "#8a96a3", () => rr(ctx, 400, 1060, 120, 50, 8), 5);
-      shape(ctx, "#2b2b30", () => ell(ctx, 390, 1262, 16, 16));
-      shape(ctx, "#2b2b30", () => ell(ctx, 550, 1262, 16, 16));
-    },
-  },
-  clutter: {
-    bg: "openoffice",
-    draw(ctx, t, v) {
-      box(ctx, 900, 1150, 170, 120, "#c9a36b");
-      stroke(ctx, [[1150, 1250], [1300, 1230], [1420, 1255]], 10, "#d6332f");
-      const arrive = 2.4;
-      const x = 380 + 320 * easeInOutQ(Math.min(1, t / arrive));
-      const g = walk(t, 1.2, 0.35 * (1 - clamp01((t - arrive + 0.4) / 0.4)));
-      const point = easeOut((t - arrive) / 0.6);
-      worker(ctx, x, 1260, 1, v.look, { lean: 0.1, ...g, armF: [g.armF[0] * (1 - point) + 1.25 * point, 0.4 - 0.25 * point], head: 0.25 }, t, { talk: t > arrive });
-      tick(ctx, 1600, 760, pop(t, 1.6));
-    },
-  },
-  ppe: {
-    bg: "openoffice",
-    draw(ctx, t, v) {
-      const g1 = t > 0.8;
-      const g2 = t > 1.6;
-      worker(ctx, 960, 1270, 1, v.look, { armF: [0.3 + wave(t, 0.5) * 0.05, 1.4], armB: [0.2, 1.2], head: -0.05 }, t, {
-        gloves: g1 ? NITRILE : v.look.skin,
-        goggles: g2,
-        s: 1.15,
-      });
-      tick(ctx, 1330, 520, pop(t, 0.8));
-      tick(ctx, 1460, 680, pop(t, 1.6));
-      tick(ctx, 1330, 840, pop(t, 2.4));
-    },
-  },
-  chemical: {
-    bg: "kitchen",
-    draw(ctx, t, v) {
-      worker(ctx, 700, 1260, 1, v.look, { armF: [1.35, 0.15], armB: [0.4, 0.9], lean: 0.05 }, t, {
-        goggles: true,
-        gloves: NITRILE,
-        hand: (c, x, y) => sprayBottle(c, x + 10, y - 40),
-      });
-      if (wave(t, 0.9) > -0.2) mist(ctx, 990, 740, t);
-      ctx.save();
-      ctx.translate(1360, 560);
-      ctx.rotate(Math.PI / 4);
-      shape(ctx, "#fff", () => ctx.rect(-80, -80, 160, 160), 10);
-      ctx.restore();
-      ctx.strokeStyle = "#d6332f";
-      ctx.lineWidth = 12;
-      ctx.save();
-      ctx.translate(1360, 560);
-      ctx.rotate(Math.PI / 4);
-      ctx.strokeRect(-70, -70, 140, 140);
-      ctx.restore();
-      ctx.fillStyle = INK;
-      ctx.font = "900 110px Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("!", 1360, 600);
-    },
-  },
-  evacuate: {
-    bg: "corridor",
-    draw(ctx, t, v) {
-      // flashing alarm and exit sign
-      if (Math.floor(t * 3) % 2 === 0) {
-        ctx.fillStyle = "rgba(255,60,40,0.18)";
-        ctx.fillRect(0, 0, W, H);
-      }
-      shape(ctx, "#1e9b4f", () => rr(ctx, 1300, 480, 300, 130, 12));
-      ctx.fillStyle = "#fff";
-      ctx.font = "800 64px Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("EXIT →", 1450, 568);
-      const x = ((t * 220 + 700) % 2700) - 400; // wraps round while off screen
-      worker(ctx, x, 1260, 1, v.look, { lean: 0.18, ...walk(t, 2, 0.6) }, t);
-      worker(ctx, x - 330, 1250, 1, v.look2, { lean: 0.18, ...walk(t + 0.3, 2, 0.6) }, t + 1, { s: 0.95 });
-    },
-  },
-  phone: {
-    bg: "office",
-    draw(ctx, t, v) {
-      // phone held to the ear with the far hand, so the face stays clear
-      worker(ctx, 900, 1260, 1, v.look, { armB: [3.0, 2.12], armF: [0.35 + wave(t, 0.7) * 0.1, 0.9] }, t, {
-        talk: true,
-        backHand: (c, x, y) => shape(c, "#2b2b30", () => rr(c, x + 4, y - 74, 34, 84, 10), 5),
-      });
-      bubble(ctx, 1280, 560, "999", pop(t, 0.4), 260);
-    },
-  },
-  sharps: {
-    bg: "washroom",
-    draw(ctx, t, v) {
-      shape(ctx, "#f2c230", () => rr(ctx, 1180, 900, 220, 300, 14));
-      shape(ctx, "#d6332f", () => rr(ctx, 1170, 870, 240, 50, 10));
-      ctx.fillStyle = INK;
-      ctx.font = "800 40px Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("SHARPS", 1290, 1050);
-      const reach = 0.5 + 0.5 * wave(t, 0.5);
-      worker(ctx, 820, 1260, 1, v.look, { lean: 0.2, armF: [1.0 + reach * 0.6, 0.3], armB: [0.3, 0.6] }, t, {
-        gloves: NITRILE,
-        hand: (c, x, y) => stroke(c, [[x, y - 10], [x + 70, y - 40]], 6, "#bfc5cc"),
-      });
-      tick(ctx, 1560, 640, pop(t, 2));
-    },
-  },
-  lifting: {
-    bg: "openoffice",
-    draw(ctx, t, v) {
-      // squat down, then stand up with the box held close
-      const u = (Math.sin(((t % 4) / 4) * Math.PI * 2 - Math.PI / 2) + 1) / 2; // 0 standing .. 1 squat
-      const pose = {
-        lean: 0.15 + u * 0.25,
-        legF: [0.2 + u * 1.2, -u * 2.0],
-        legB: [-0.1 + u * 1.0, -u * 1.9],
-        armF: [0.6 + u * 0.3, 0.9],
-        armB: [0.5 + u * 0.3, 0.9],
-      };
-      worker(ctx, 860, 1260, 1, v.look, pose, t, {
-        hand: (c, x, y) => box(c, x - 40, y - 120, 200, 160),
-      });
-      tick(ctx, 1460, 640, u < 0.2 ? pop(t % 4, 3.2) : 0);
-    },
-  },
-  electric: {
-    bg: "openoffice",
-    draw(ctx, t, v) {
-      // a cleaner checks the vacuum cleaner's cable before plugging it in
-      shape(ctx, "#f1f1f1", () => rr(ctx, 1560, 1000, 90, 80, 10)); // socket
-      ctx.fillStyle = INK;
-      ctx.fillRect(1590, 1025, 8, 22);
-      ctx.fillRect(1612, 1025, 8, 22);
-      stroke(ctx, [[560, 1150], [760, 1230], [1100, 1215], [1400, 1240]], 12, "#2b2b30");
-      shape(ctx, "#d6332f", () => rr(ctx, 380, 1030, 200, 220, 60)); // vacuum body
-      shape(ctx, "#2b2b30", () => ell(ctx, 420, 1250, 26, 26));
-      shape(ctx, "#2b2b30", () => ell(ctx, 540, 1250, 26, 26));
-      stroke(ctx, [[480, 1040], [560, 860]], 14, "#8a96a3");
-      const mx = 760 + (wave(t, 0.3) + 1) * 300;
-      worker(ctx, mx - 140, 1260, 1, v.look, { lean: 0.5, armF: [1.2, 0.5], armB: [0.8, 0.6], legF: [0.5, -0.7], legB: [-0.1, -0.4] }, t, {
-        hand: (c, x, y) => {
-          shape(c, "rgba(200,235,255,0.5)", () => ell(c, x + 70, y + 30, 46, 46), 8);
-        },
-      });
-      tick(ctx, 1500, 640, pop(t, 2.4));
-    },
-  },
-  ladder: {
-    bg: "openoffice",
-    zoom: 1.15,
-    draw(ctx, t, v) {
-      const lx = 900;
-      for (const dx of [0, 200]) stroke(ctx, [[lx + dx, 1260], [lx + dx + 40, 600]], 18, "#8a96a3");
-      for (let i = 1; i < 7; i++) stroke(ctx, [[lx + i * 5, 1260 - i * 95], [lx + 200 + i * 5, 1260 - i * 95]], 12, "#8a96a3");
-      worker(ctx, lx + 110, 1260 - 2 * 95, 1, v.look, { armF: [2.4 + wave(t, 0.6) * 0.1, 0.4], armB: [2.2, 0.4], legF: [0.1, 0], legB: [-0.1, 0] }, t, { s: 0.95 });
-      worker(ctx, lx - 250, 1260, 1, v.look2, { armF: [1.2, 0.3], armB: [1.0, 0.4] }, t, { s: 1 });
-      tick(ctx, 1500, 500, pop(t, 1.8));
-    },
-  },
-  ventilate: {
-    bg: "office",
-    draw(ctx, t, v) {
-      ctx.strokeStyle = "rgba(255,255,255,0.9)";
-      ctx.lineWidth = 10;
-      ctx.lineCap = "round";
-      for (let i = 0; i < 4; i++) {
-        const p = (t * 0.6 + i / 4) % 1;
-        ctx.globalAlpha = 1 - p;
-        ctx.beginPath();
-        ctx.arc(1320 - p * 500, 300 + i * 90, 50, 0, Math.PI * 1.4);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-      worker(ctx, 900, 1260, 1, v.look, { armF: [2.3, 0.3], armB: [0.2, 0.3], head: -0.1 }, t, {});
-    },
-  },
-  handwash: {
-    bg: "kitchen",
-    draw(ctx, t, v) {
-      worker(ctx, 1320, 1260, 1, v.look, { armF: [1.2 + wave(t, 2) * 0.12, 0.8], armB: [1.0 - wave(t, 2) * 0.12, 0.9], lean: 0.1 }, t);
-      for (let i = 0; i < 9; i++) {
-        const p = (t * 0.7 + i / 9) % 1;
-        shape(ctx, "rgba(255,255,255,0.8)", () => ell(ctx, 1540 + Math.sin(i * 3) * 80, 640 - p * 300, 12 + (i % 3) * 6, 12 + (i % 3) * 6), 3);
-      }
-      stroke(ctx, [[1610, 640], [1610, 660 + ((t * 300) % 30)]], 8, "#8fd0ff");
-    },
-  },
-  waste: {
-    bg: "openoffice",
-    draw(ctx, t, v) {
-      shape(ctx, "#4c7a4c", () => rr(ctx, 1150, 880, 280, 380, 18));
-      shape(ctx, "#3d653d", () => rr(ctx, 1130, 850 - Math.max(0, wave(t, 0.5)) * 40, 320, 50, 10));
-      const u = (wave(t, 0.5) + 1) / 2;
-      worker(ctx, 820, 1260, 1, v.look, { armF: [0.5 + u * 0.8, 0.3], armB: [0.3, 0.4] }, t, {
-        gloves: NITRILE,
-        hand: (c, x, y) => shape(c, "#2b2b30", () => ell(c, x + 30, y + 40, 60, 70)),
-      });
-    },
-  },
-  wipe: {
-    bg: "washroom",
-    draw(ctx, t, v) {
-      const c = v.colour || "#2f6fd6";
-      const s = wave(t, 1.1);
-      worker(ctx, 1240, 1260, 1, v.look, { armF: [1.5 + s * 0.15, 0.2 + s * 0.2], armB: [0.4, 0.6], lean: 0.12 }, t, {
-        gloves: NITRILE,
-        hand: (cx, x, y) => shape(cx, c, () => rr(cx, x - 30, y - 20, 70, 50, 10), 5),
-      });
-      sparkle(ctx, 1560, 520, t, 0);
-      sparkle(ctx, 1720, 600, t, 2);
-    },
-  },
-  report: {
-    bg: "office",
-    draw(ctx, t, v) {
-      worker(ctx, 640, 1260, 1, v.look, { armF: [1.0 + wave(t, 1.3) * 0.2, 1.0], armB: [0.2, 0.3] }, t, { talk: true });
-      worker(ctx, 1240, 1260, -1, v.look2, { armF: [1.1, 1.3], armB: [0.2, 0.3] }, t + 0.7, {
-        tabard: false,
-        hand: (c, x, y) => {
-          shape(c, "#a9865c", () => rr(c, x - 40, y - 110, 100, 130, 8), 5);
-          shape(c, "#fff", () => rr(c, x - 30, y - 96, 80, 104, 4), 3);
-        },
-      });
-      bubble(ctx, 860, 560, "!", pop(t, 0.5), 140);
-      tick(ctx, 1500, 520, pop(t, 2.2));
-    },
-  },
-  training: {
-    bg: "office",
-    draw(ctx, t, v) {
-      shape(ctx, "#ffffff", () => rr(ctx, 1040, 420, 560, 360, 12), 8);
-      ctx.fillStyle = "#1f7a4d";
-      ctx.fillRect(1070, 450, 500, 56);
-      ctx.fillStyle = "#c9d3da";
-      for (let i = 0; i < 4; i++) ctx.fillRect(1070, 540 + i * 56, 520 * Math.min(1, clamp01(t - 0.3 - i * 0.4) * 1.5), 24);
-      worker(ctx, 820, 1260, 1, v.look, { armF: [2.2, 0.3], armB: [0.2, 0.3] }, t, { talk: true });
-      tick(ctx, 1560, 820, pop(t, 2.2));
-    },
-  },
-  mewp: {
-    bg: "openoffice",
-    zoom: 1.02,
-    draw(ctx, t, v) {
-      // the platform rises, then the cleaner (harness clipped to the rail) cleans the high glazing
-      const rise = easeOut((t - 0.2) / 2.2);
-      const top = 1180 - rise * 330; // platform floor (kept low enough to stay in shot)
-      shape(ctx, "#f2c230", () => rr(ctx, 560, 1170, 700, 90, 12)); // base
-      for (const x of [620, 1200]) shape(ctx, "#2b2b30", () => ell(ctx, x, 1262, 34, 34));
-      const n = 3;
-      const step = (1170 - (top + 40)) / n;
-      for (let i = 0; i < n; i++) {
-        const y0 = 1170 - i * step;
-        stroke(ctx, [[600, y0], [1220, y0 - step]], 18, "#8a96a3");
-        stroke(ctx, [[1220, y0], [600, y0 - step]], 18, "#8a96a3");
-      }
-      shape(ctx, "#f2c230", () => rr(ctx, 540, top, 740, 46, 8)); // platform
-      worker(ctx, 860, top, 1, v.look, { armF: [2.5 + wave(t, 1.1) * 0.25, 0.3], armB: [0.4, 0.5] }, t, {
-        gloves: NITRILE,
-        hand: (c, x, y) => shape(c, "#f2f2f2", () => rr(c, x - 10, y - 50, 70, 26, 8), 5),
-      });
-      // guardrails and harness line
-      stroke(ctx, [[560, top], [560, top - 200], [1260, top - 200], [1260, top]], 12, "#e0a800");
-      stroke(ctx, [[560, top - 100], [1260, top - 100]], 10, "#e0a800");
-      ctx.strokeStyle = "#d6332f";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(850, top - 300);
-      ctx.quadraticCurveTo(760, top - 150, 700, top - 200);
-      ctx.stroke();
-      sparkle(ctx, 1080, Math.max(140, top - 640), t, 1);
-    },
-  },
-  extraction: {
-    bg: "openoffice",
-    draw(ctx, t, v) {
-      const x = 700 + wave(t, 0.25) * 220;
-      // freshly cleaned (darker) carpet behind the machine
-      ctx.fillStyle = "rgba(40,60,80,0.25)";
-      ctx.fillRect(Math.min(x, 480) + 60, 1180, Math.abs(x - 480) + 200, 90);
-      shape(ctx, "#5a6573", () => rr(ctx, x + 120, 1080, 260, 160, 24)); // machine
-      shape(ctx, "#d6332f", () => rr(ctx, x + 140, 1050, 220, 50, 14)); // tank lid
-      shape(ctx, "#2b2b30", () => ell(ctx, x + 170, 1248, 26, 26));
-      shape(ctx, "#2b2b30", () => ell(ctx, x + 330, 1248, 26, 26));
-      stroke(ctx, [[x + 140, 1100], [x + 40, 880]], 14, "#8a96a3"); // handle
-      stroke(ctx, [[x + 380, 1160], [x + 520, 1190], [x + 620, 1250]], 16, "#2a5aa8"); // hose
-      worker(ctx, x - 120, 1260, 1, v.look, { lean: 0.15, ...walk(t, 0.9, 0.3), armF: [1.25, 0.2], armB: [1.1, 0.3] }, t, { gloves: NITRILE });
-      wetFloorSign(ctx, 1640, 1260, 0.9);
-    },
-  },
-  compactor: {
-    bg: "corridor",
-    draw(ctx, t, v) {
-      shape(ctx, "#8e99a4", () => rr(ctx, 1000, 520, 620, 740, 14)); // machine
-      shape(ctx, "#5d6673", () => rr(ctx, 1060, 600, 380, 300, 10)); // chute door
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(1060, 900, 380, 40);
-      ctx.clip();
-      for (let i = -2; i < 14; i++) {
-        ctx.fillStyle = i % 2 ? "#2b2b30" : "#f2c230";
-        ctx.beginPath();
-        ctx.moveTo(1060 + i * 30, 940);
-        ctx.lineTo(1090 + i * 30, 900);
-        ctx.lineTo(1120 + i * 30, 900);
-        ctx.lineTo(1090 + i * 30, 940);
-        ctx.fill();
-      }
-      ctx.restore();
-      shape(ctx, "#dfe3e8", () => rr(ctx, 1480, 620, 110, 200, 10), 5); // control panel
-      shape(ctx, "#2e9e57", () => ell(ctx, 1535, 670, 24, 24), 5);
-      const pressing = t % 4 > 2.6;
-      shape(ctx, pressing ? "#ff6a5f" : "#d6332f", () => ell(ctx, 1535, 740, 24, 24), 5);
-      shape(ctx, "#f2c230", () => rr(ctx, 1080, 380, 340, 110, 10)); // DANGER sign
-      ctx.fillStyle = INK;
-      ctx.font = "900 58px Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("DANGER", 1250, 455);
-      const u = clamp01(((t % 4) - 0.4) / 1.4);
-      worker(ctx, 760, 1260, 1, v.look, { armF: pressing ? [1.6, 0.1] : [0.6 + u * 1.0, 0.3], armB: [0.3, 0.4], lean: 0.05 }, t, {
-        gloves: NITRILE,
-        hand: pressing ? null : (c, x, y) => shape(c, "#2b2b30", () => ell(c, x + 30, y + 40, 56, 66)),
-      });
-    },
-  },
-  window: {
-    bg: "openoffice",
-    draw(ctx, t, v) {
-      // squeegee on an extendable pole, from the ground
-      const sx = 860 + wave(t, 0.45) * 220;
-      const sy = 300 + (t * 40) % 220;
-      worker(ctx, 760, 1260, 1, v.look, { armF: [2.2, 0.4], armB: [1.9, 0.6], head: -0.25 }, t, { gloves: NITRILE });
-      stroke(ctx, [[880, 760], [sx, sy]], 12, "#8a96a3");
-      shape(ctx, "#2b2b30", () => rr(ctx, sx - 70, sy - 14, 140, 24, 6), 5);
-      ctx.fillStyle = "rgba(255,255,255,0.55)";
-      ctx.fillRect(sx - 70, 120, 140, sy - 130); // clean streak
-      for (let i = 0; i < 5; i++) {
-        const p = (t * 0.8 + i / 5) % 1;
-        ctx.fillStyle = "rgba(120,180,230,0.8)";
-        ctx.beginPath();
-        ell(ctx, sx - 50 + i * 25, sy + 20 + p * 300, 6, 10);
-        ctx.fill();
-      }
-      sparkle(ctx, sx + 120, sy - 60, t, 2);
-    },
-  },
   briefing: {
     bg: "openoffice",
     draw(ctx, t, v) {
-      // a supervisor with a clipboard briefs a cleaner before the shift
-      const turn = Math.floor(t / 3.2) % 2; // they take turns to talk
-      worker(ctx, 1130, 1260, 1, v.look, { armF: [0.35, 0.6], armB: [0.2, 0.3], head: turn ? 0.06 : -0.02 }, t, { talk: turn === 1 });
-      worker(ctx, 1520, 1260, -1, v.look2, { armF: [1.1, 1.3], armB: [0.25, 0.5] }, t + 0.7, {
+      // the supervisor briefs a cleaner before the shift, turn by turn
+      const turn = Math.floor(t / 3) % 2;
+      person(ctx, { x: 760, y: F, look: v.look, t, lookAt: [1160, 720], talk: turn === 1, tilt: turn ? 0 : 0.05 * Math.sin(t * 3) });
+      const nod = turn === 1 ? 0.05 * Math.sin(t * 3.4) : 0;
+      person(ctx, {
+        x: 1160,
+        y: F,
+        look: BOSS,
+        t: t + 0.7,
         tabard: false,
+        lookAt: [760, 720],
         talk: turn === 0,
-        hand: (c, x, y) => {
-          shape(c, "#a9865c", () => rr(c, x - 40, y - 110, 100, 130, 8), 5);
-          shape(c, "#fff", () => rr(c, x - 30, y - 96, 80, 104, 4), 3);
-          c.fillStyle = "#c9d3da";
-          for (let i = 0; i < 4; i++) c.fillRect(x - 20, y - 82 + i * 22, 60, 8);
+        tilt: nod,
+        handL: [1100, 930],
+        handR: [1230 + 10 * Math.sin(t * 2.2) * (turn === 0), 1000 - 30 * (turn === 0) * Math.max(0, Math.sin(t * 2.2))],
+        hold: (c, h) => P.clipboard(c, h.L[0] + 10, h.L[1] - 50, 2, -0.12),
+      });
+    },
+  },
+
+  wetfloor: {
+    bg: "washroom",
+    draw(ctx, t, v) {
+      // put the sign out first, then mop in side-to-side strokes; the floor stays wet behind the mop
+      P.mopBucket(ctx, 520, F);
+      const placed = t > 1.1;
+      const walk = walkAt(Math.max(0, t - 1.2), { x0: 0, speed: 170 });
+      const x = t < 1.2 ? 1230 : Math.max(900, 1230 - walk.x);
+      const walking = t > 1.2 && x > 900;
+      const mopping = t > 2.9;
+      const ph = mopping ? Math.sin((t - 2.9) * 2.6) : 0;
+      const head = mopping ? [1060 + 170 * ph, F - 4] : [700, F - 4];
+      const topPt = mopping ? [head[0] - 170 - 30 * ph, 850] : [760, 860];
+      const grab = span(t, 2.5, 2.9);
+      P.wetPatch(ctx, 1060, F + 6, 520, mopping ? Math.min(1, (t - 2.9) / 1.5) : 0);
+      if (placed) P.wetFloorSign(ctx, 1420, F + 8, span(t, 0.6, 1.1));
+      if (!mopping) P.mop(ctx, topPt, head);
+      const along = (u) => [topPt[0] + (head[0] - topPt[0]) * u, topPt[1] + (head[1] - topPt[1]) * u];
+      person(ctx, {
+        x,
+        y: F,
+        look: v.look,
+        t,
+        walk: walking ? walk.walk : null,
+        face: walking ? -0.5 : undefined,
+        lookAt: mopping ? head : t < 1.1 ? [1420, 1100] : [700, 1000],
+        crouch: t < 1.1 ? span(t, 0.3, 0.8) * 0.4 * (1 - span(t, 0.8, 1.1)) : 0,
+        lean: mopping ? 0.4 * ph : 0,
+        gloves: NITRILE,
+        handR: t < 1.1 ? [key(t, [[0, 1330], [0.9, 1410]]), key(t, [[0, 960], [0.8, 940], [1.1, 960]])] : mopping ? along(0.12) : grab > 0 ? lerp([960, 1000], along(0.12), grab) : null,
+        handL: mopping ? along(0.42) : grab > 0 ? lerp([840, 1010], along(0.42), grab) : null,
+        hold: (c, h) => {
+          if (!placed) P.wetFloorSign(c, h.R[0] + 10, h.R[1] + 330, 0);
+          if (mopping) P.mop(c, topPt, head);
         },
       });
     },
   },
-  thumbs: {
+
+  clutter: {
     bg: "openoffice",
     draw(ctx, t, v) {
-      worker(ctx, 860, 1260, 1, v.look, { armF: [1.6, 1.4 + wave(t, 0.8) * 0.05], armB: [0.2, 0.3] }, t, {
-        hand: (c, x, y) => shape(c, v.look.skin, () => rr(c, x - 10, y - 60, 22, 50, 10), 5),
+      // a vacuum cable trails across the walkway; the cleaner routes it along the wall before anyone trips
+      P.vacuum(ctx, 1420, F - 40);
+      const lift = span(t, 1.3, 1.9) * (1 - span(t, 2.6, 3.0));
+      const tidy = span(t, 1.9, 2.8);
+      const mid = (x) => [x, lerp(F - 6, WALL + 22, tidy) - lift * 120];
+      P.mainsLead(ctx, 380, 990, [mid(780), mid(980), [1250, lerp(F - 8, WALL + 30, tidy)]], [1350, F - 90], { floorY: lerp(F - 10, WALL + 20, tidy) });
+      P.hazardBadge(ctx, 980, 980, P.pop(t, 0.3) * (1 - span(t, 2.6, 2.9)));
+      P.tick(ctx, 1500, 620, P.pop(t, 3.1));
+      person(ctx, {
+        x: 880,
+        y: F,
+        look: v.look,
+        t,
+        lookAt: t < 3 ? mid(880) : [1700, 900],
+        mood: t < 1.3 ? "worried" : "smile",
+        crouch: span(t, 0.9, 1.4) * (1 - span(t, 2.7, 3.2)) * 0.9,
+        handL: t > 1.0 && t < 3.0 ? mid(780) : null,
+        handR: t > 1.0 && t < 3.0 ? mid(980) : null,
       });
-      tick(ctx, 1300, 520, pop(t, 0.4));
+      // an office worker walks through safely once it is clear
+      if (t > 3.2) {
+        const w = walkAt(t, { x0: 0, t0: 3.2, speed: 190 });
+        person(ctx, { x: 1900 - w.x, y: F + 60, s: 1.04, look: OFFICE, t, walk: w.walk, face: -0.6, tabard: false });
+      }
+    },
+  },
+
+  ppe: {
+    bg: "cupboard",
+    draw(ctx, t, v) {
+      // gloves on one hand at a time (tug the cuff), then goggles over the head
+      const gL = t > 0.9;
+      const gR = t > 2.3;
+      const goggles = t > 3.6;
+      const x = 960;
+      let handL = null;
+      let handR = null;
+      if (t < 1.4) {
+        handL = [905, 930];
+        handR = [key(t, [[0.2, 930], [0.6, 905], [1.0, 880]]), key(t, [[0.2, 930], [0.6, 920], [1.0, 975]])];
+      } else if (t < 2.8) {
+        handR = [1015, 930];
+        handL = [key(t, [[1.6, 990], [2.0, 1015], [2.4, 1040]]), key(t, [[1.6, 930], [2.0, 920], [2.4, 975]])];
+      } else if (t < 4.2) {
+        const up = span(t, 2.9, 3.4) * (1 - span(t, 3.8, 4.2));
+        handL = lerp([890, 1000], [890, 700], up);
+        handR = lerp([1030, 1000], [1030, 700], up);
+      } else {
+        handL = [880, 900];
+        handR = [1040, 900 + 6 * Math.sin(t * 3)];
+      }
+      person(ctx, {
+        x,
+        y: F,
+        s: 1.08,
+        look: v.look,
+        t,
+        lookAt: t < 2.8 ? [960, 960] : [960, 800],
+        mood: t > 4.2 ? "happy" : "smile",
+        gloves: [gL ? NITRILE : null, gR ? NITRILE : null],
+        goggles,
+        handL,
+        handR,
+      });
+      P.tick(ctx, 1380, 560, P.pop(t, 1.0));
+      P.tick(ctx, 1500, 720, P.pop(t, 2.4));
+      P.tick(ctx, 1380, 880, P.pop(t, 3.7));
+    },
+  },
+
+  chemical: {
+    bg: "kitchen",
+    draw(ctx, t, v) {
+      // read the label, dilute into a trigger spray, spray onto the cloth (not into the air), then wipe
+      worktop(ctx, 1150);
+      const x = 1030;
+      const reading = t < 1.8;
+      const pouring = t >= 1.8 && t < 3.4;
+      const working = t >= 3.4;
+      const c = v.colour || "#2f6fd6";
+      const w = cycle(t, 3.4, 3.4);
+      const spraying = working && w < 0.7;
+      const wipeX = 1260 + 90 * Math.sin((w - 0.7) * 3);
+      let handL;
+      let handR;
+      if (reading) {
+        handR = [1090, 830];
+        handL = [970, 980];
+      } else if (pouring) {
+        handR = [key(t, [[1.8, 1120], [2.2, 1220]]), key(t, [[1.8, 830], [2.2, 820]])];
+        handL = [1150, 920];
+      } else if (spraying) {
+        handR = [1150, 850];
+        handL = [1230, 900];
+      } else {
+        handR = [1120, 940];
+        handL = [wipeX, 922];
+      }
+      person(ctx, {
+        x,
+        y: F,
+        look: v.look,
+        t,
+        goggles: true,
+        gloves: NITRILE,
+        lean: reading ? 0 : 0.35,
+        face: 0.45,
+        lookAt: reading ? [1100, 800] : pouring ? [1230, 880] : spraying ? [1230, 880] : [wipeX, 930],
+        handL,
+        handR,
+        hold: (ctx2, h) => {
+          if (reading) P.concentrate(ctx2, h.R[0] + 10, h.R[1] - 30, 0);
+          if (pouring) {
+            const tilt = span(t, 2.1, 2.5) * 1.6 * (1 - span(t, 3.0, 3.3));
+            P.concentrate(ctx2, h.R[0], h.R[1] - 30, tilt);
+            if (tilt > 1.2) {
+              ctx2.strokeStyle = "rgba(120,190,240,0.9)";
+              ctx2.lineWidth = 8;
+              ctx2.beginPath();
+              ctx2.moveTo(h.R[0] + 70, h.R[1] - 20);
+              ctx2.lineTo(1250, 860);
+              ctx2.stroke();
+            }
+          } else if (!reading) P.concentrate(ctx2, 1500, 920, 0);
+          if (!working) P.sprayBottle(ctx2, 1250, 840, 0, c);
+          else if (spraying) {
+            P.sprayBottle(ctx2, h.R[0], h.R[1] - 20, 0.3, c, 0.9);
+            P.mist(ctx2, h.R[0] + 40, h.R[1] - 40, 1, t, 0.5);
+          } else P.sprayBottle(ctx2, 1560, 840, 0, c);
+          if (working) P.cloth(ctx2, h.L[0] + 4, h.L[1] + 6, c, 0.1);
+          if (working && !spraying) P.sparkle(ctx2, wipeX - 120, 900, t, 1);
+        },
+      });
+    },
+  },
+
+  evacuate: {
+    bg: "corridor",
+    draw(ctx, t, v) {
+      // the alarm sounds: stop work, leave the vacuum, walk (don't run) to the fire exit
+      const flash = Math.floor(t * 2.5) % 2 === 0;
+      paint(ctx, flash ? "#ff4b3e" : "#a8322b", () => ctx.roundRect(1080, 440, 70, 46, 12), 3);
+      if (flash) P.noiseLines(ctx, 1150, 462, t, 1);
+      P.vacuum(ctx, 620, F - 30);
+      P.mainsLead(ctx, 260, 1000, [[400, F - 6]], [540, F - 110], { floorY: F - 10 });
+      const start = 0.9;
+      const lead = walkAt(t, { x0: 0, t0: start, speed: 180 });
+      const wrap = (d) => ((d % 2400) + 2400) % 2400;
+      const x1 = 760 + lead.x > 1700 ? wrap(760 + lead.x - 1700) - 700 : 760 + lead.x;
+      person(ctx, { x: x1, y: F, look: v.look, t, walk: t > start ? lead.walk : null, face: t > start ? 0.55 : undefined, lookAt: t < start ? [1110, 460] : null, mood: t < start ? "o" : "flat" });
+      const x2 = x1 - 360;
+      person(ctx, { x: x2, y: F + 30, s: 0.97, look: v.look2, t: t + 1, walk: t > start ? lead.walk + 0.3 : null, face: 0.55, mood: "flat" });
+    },
+  },
+
+  phone: {
+    bg: "corridor",
+    draw(ctx, t, v) {
+      // a colleague has slipped and hurt their ankle: stay with them and call 999
+      P.wetPatch(ctx, 900, F + 10, 420, 1);
+      person(ctx, { x: 790, y: F, look: v.look2, t, sit: true, mood: "worried", tilt: 0.05, lookAt: [1100, 760], handL: [700, 1200], handR: [900, 1240] });
+      // phone comes out of the pocket, up in front to dial, then to the ear
+      const toChest = span(t, 0.7, 1.3);
+      const toEar = span(t, 2.1, 2.7);
+      const mixP = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+      const tap = t > 1.4 && t < 2.0 ? Math.max(0, Math.sin((t - 1.4) * TAU * 3)) * 6 : 0;
+      person(ctx, {
+        x: 1090,
+        y: F,
+        look: v.look,
+        t,
+        crouch: 0.45,
+        talk: t > 2.8,
+        mood: t > 2.8 ? "flat" : "worried",
+        lookAt: t > 1.2 && t < 2.2 ? [1130, 1000] : [820, 1000],
+        tilt: -0.08 * toEar,
+        handL: [850, 1040],
+        grip: [false, true],
+        handR: (A) => {
+          const pocket = [A.hipR[0] + 4, A.hipR[1] - 6];
+          const front = [A.chest[0] + 50, A.chest[1] + 75 + tap];
+          const ear = [A.earR[0] + 6, A.earR[1] + 14];
+          return toEar > 0 ? mixP(front, ear, toEar) : mixP(pocket, front, toChest);
+        },
+        hold: (c, h) => {
+          if (t < 0.7) return; // still in the pocket
+          const ang = -0.25 * (1 - toEar) - 0.35 * toEar;
+          P.phone(c, h.R[0] + 6, h.R[1] - 22 + toEar * 4, ang);
+        },
+      });
+      P.bubble(ctx, 1380, 600, "999", P.pop(t, 1.0), 220);
+    },
+  },
+
+  sharps: {
+    bg: "washroom",
+    draw(ctx, t, v) {
+      // a needle by the bin: pull back, don't touch it, pick it up with a litter picker into a sharps box
+      P.deskBin(ctx, 700, F + 4);
+      P.sharpsBox(ctx, 1380, F);
+      const picked = t > 3.0 && t < 4.1;
+      const inBox = t >= 4.1;
+      const jaws = key(t, [[2.0, [1060, 1100]], [2.8, [800, F - 14]], [3.1, [800, F - 14]], [3.8, [1380, 1080]], [4.3, [1300, 1060]]]);
+      if (!picked && !inBox) P.needle(ctx, 800, F - 10, 0.2);
+      P.hazardBadge(ctx, 800, 1110, P.pop(t, 1.0) * (1 - span(t, 3.0, 3.3)));
+      P.tick(ctx, 1500, 700, P.pop(t, 4.3));
+      const flinch = span(t, 0.9, 1.1) * (1 - span(t, 1.4, 1.9));
+      person(ctx, {
+        x: 950,
+        y: F,
+        look: v.look,
+        t,
+        gloves: NITRILE,
+        crouch: t < 2 ? 0.7 * (1 - flinch * 0.6) * (1 - span(t, 1.5, 2.0)) : 0.3 * span(t, 2.2, 2.8) * (1 - span(t, 3.3, 3.8)),
+        mood: t > 0.9 && t < 2.4 ? "o" : "smile",
+        lookAt: t < 4.2 ? [800, F - 10] : [1300, 900],
+        talk: t > 4.6,
+        handL: t < 2 ? [key(t, [[0, 780], [0.9, 760], [1.1, 860]]), key(t, [[0, 1060], [0.9, 1070], [1.1, 980]])] : null,
+        handR: t > 2.0 ? [1060, 1000] : null,
+        hold: (c, h) => {
+          if (t > 2.0) {
+            P.litterPicker(c, h.R, jaws);
+            if (picked) P.needle(c, jaws[0], jaws[1] + 10, 0.4, 0.9);
+          }
+        },
+      });
+    },
+  },
+
+  lifting: {
+    bg: "openoffice",
+    draw(ctx, t, v) {
+      // bend the knees not the back, hold the load close, and use the trolley
+      const T = 6.6;
+      const n = Math.floor(t / T);
+      const u = t % T;
+      P.trolley(ctx, 1380, F);
+      const onTrolley = Math.min(2, n + (u > 4.5 ? 1 : 0));
+      for (let i = 0; i < onTrolley; i++) P.cardboardBox(ctx, 1400, F - 34 - i * 140, 180, 140);
+      // a delivery waiting on the floor: the next box sits in front of where the cleaner squats
+      const left = Math.max(0, 3 - n);
+      for (let i = 1; i < left; i++) P.cardboardBox(ctx, 640 - 230 * i, F + 6);
+      const walkOut = walkAt(Math.max(0, u - 2.4), { x0: 0, speed: 200 });
+      const walkBack = walkAt(Math.max(0, u - 4.9), { x0: 0, speed: 220 });
+      let x = 640;
+      let walking = null;
+      let face;
+      if (u > 2.4 && u < 4.0) (x = Math.min(1150, 640 + walkOut.x)), (walking = x < 1150 ? walkOut.walk : null), (face = 0.55);
+      else if (u >= 4.0 && u < 4.9) x = 1150;
+      else if (u >= 4.9) (x = Math.max(640, 1150 - walkBack.x)), (walking = x > 640 ? walkBack.walk : null), (face = -0.55);
+      const crouch = Math.max(span(u, 0.5, 1.2) * (1 - span(u, 1.4, 2.3)), span(u, 4.0, 4.5) * (1 - span(u, 4.6, 4.9)) * 0.6);
+      const carrying = left > 0 && u > 1.2 && u < 4.6;
+      const startY = F + 6;
+      const by = u < 2.3 ? lerp(startY, 1060, span(u, 1.4, 2.3)) : u < 4.0 ? 1060 : lerp(1060, F - 34 - Math.min(1, onTrolley - 1) * 140, span(u, 4.0, 4.5));
+      const bx = u < 4.0 ? x : lerp(x, 1400, span(u, 4.0, 4.5));
+      person(ctx, {
+        x,
+        y: F,
+        look: v.look,
+        t,
+        walk: walking,
+        face,
+        crouch,
+        lookAt: u < 1.4 ? [640, 1100] : u < 4.6 ? [1380, 1000] : [640, 1000],
+        handL: carrying ? [bx - 94, by - 60] : u < 1.3 && u > 0.5 ? lerp([x - 100, 1010], [x - 94, startY - 60], span(u, 0.5, 1.1)) : null,
+        handR: carrying ? [bx + 94, by - 60] : u < 1.3 && u > 0.5 ? lerp([x + 100, 1010], [x + 94, startY - 60], span(u, 0.5, 1.1)) : null,
+        grip: carrying,
+        hold: (c) => {
+          // the box is in front of the cleaner: on the floor until lifted, then held close
+          if (carrying) P.cardboardBox(c, bx, by, 180, 140);
+          else if (left > 0 && u <= 1.2) P.cardboardBox(c, 640, F + 6, 180, 140);
+        },
+      });
+      P.tick(ctx, 1560, 620, P.pop(u, 4.6));
+    },
+  },
+
+  electric: {
+    bg: "openoffice",
+    draw(ctx, t, v) {
+      // unplugged, check the cable through the hands; a cut with bare wires means "DO NOT USE"
+      P.socket(ctx, 420, 990, true);
+      P.vacuum(ctx, 1380, F - 20);
+      const found = t > 2.4;
+      const L = [860, 1015];
+      const R = [1040, 1020];
+      P.cable(ctx, [[1310, F - 90], [1260, F - 10], [1160, F - 20], R, L, [800, 1040], [700, F - 10], [600, F - 14]]);
+      P.plugOnFloor(ctx, 590, F - 10);
+      const tagged = t > 4.0;
+      if (tagged) P.doNotUseTag(ctx, 1470, 920, 1, 0.08 * Math.sin(t * 3) * Math.exp(-(t - 4)));
+      P.tick(ctx, 1560, 600, P.pop(t, 4.4));
+      person(ctx, {
+        x: 950,
+        y: F,
+        look: v.look,
+        t,
+        crouch: 0.3,
+        mood: found && t < 4 ? "worried" : "smile",
+        lookAt: t < 3.4 ? [lerp(L[0], R[0], (t * 0.9) % 1), 960] : [1470, 920],
+        handL: t < 3.4 ? [L[0] + 10 * Math.sin(t * 5), L[1]] : null,
+        handR: t < 3.4 ? R : [key(t, [[3.4, 1100], [3.9, 1300]]), key(t, [[3.4, 960], [3.9, 900]])],
+        hold: (c, h) => {
+          if (t < 3.4) P.cable(c, [[h.R[0], h.R[1] + 6], [(h.L[0] + h.R[0]) / 2, Math.max(h.L[1], h.R[1]) + 26], [h.L[0], h.L[1] + 6]]);
+          const mx = (h.L[0] + h.R[0]) / 2;
+          const my = Math.max(h.L[1], h.R[1]) + 20;
+          if (!found && t < 3.4) {
+            // a little highlight moving along the cable as it is checked
+            const u = (t * 0.9) % 1;
+            c.fillStyle = "rgba(255,255,255,0.85)";
+            c.beginPath();
+            c.arc(lerp(h.R[0], h.L[0], u), lerp(h.R[1], h.L[1], u) + 6 + 20 * Math.sin(u * Math.PI), 6, 0, TAU);
+            c.fill();
+          } else if (t < 3.4) {
+            // the damaged section between the hands: outer sheath cut, coloured wires showing
+            c.fillStyle = "#c46a2b";
+            c.fillRect(mx - 16, my - 6, 30, 5);
+            c.fillStyle = "#2f6fd6";
+            c.fillRect(mx - 12, my + 1, 26, 5);
+          }
+          if (t > 3.4 && !tagged) P.doNotUseTag(c, h.R[0], h.R[1] - 10, 0.9);
+        },
+      });
+      if (found) P.hazardBadge(ctx, 1180, 760, P.pop(t, 2.5) * (1 - span(t, 3.4, 3.7)));
+    },
+  },
+
+  ladder: {
+    bg: "openoffice",
+    zoom: 1.14,
+    draw(ctx, t, v) {
+      // three points of contact, hips between the stiles, no overreaching; a colleague foots the ladder
+      const steps = P.stepLadder(ctx, 1020, F, 430);
+      const climb = Math.min(3, Math.floor(span(t, 0.2, 1.8) * 3.999));
+      const feet = climb === 0 ? F : steps[climb - 1] + 4;
+      const working = t > 1.9;
+      const wipe = [1090 + 50 * Math.sin(t * 3), 470 + 14 * Math.cos(t * 3)];
+      // a high light fitting being cleaned
+      paint(ctx, "#f4f6f8", () => ctx.roundRect(960, 370, 300, 40, 10), 3);
+      ctx.fillStyle = "rgba(255,240,180,0.5)";
+      ctx.fillRect(980, 410, 260, 16);
+      person(ctx, {
+        x: 760,
+        y: F + 20,
+        look: v.look2,
+        t: t + 1.3,
+        face: 0.5,
+        lookAt: [1020, 600],
+        handL: [890, 1040],
+        handR: [912, 940],
+      });
+      person(ctx, {
+        x: 1020,
+        y: feet,
+        s: 0.94,
+        look: v.look,
+        t,
+        gloves: NITRILE,
+        lookAt: working ? wipe : [1020, steps[2]],
+        handL: [970, F - 430 - 70],
+        handR: working ? wipe : [1070, F - 430 - 70],
+        hold: (c, h) => working && P.cloth(c, h.R[0], h.R[1] - 10, v.colour || "#2f6fd6"),
+      });
+      if (working) P.sparkle(ctx, 1200, 430, t, 1);
+      P.tick(ctx, 1500, 560, P.pop(t, 2.4));
+    },
+  },
+
+  ventilate: {
+    bg: "office",
+    draw(ctx, t, v) {
+      // open the window before using products, so fumes clear
+      const open = span(t, 0.6, 1.3);
+      paint(ctx, "#ffffff", () => ctx.roundRect(1180, 600, 520, 20, 4), 3); // sill
+      ctx.save();
+      ctx.translate(1440, 580);
+      ctx.transform(1, 0, 0, 1 - 0.25 * open, 0, 0);
+      paint(ctx, "rgba(205,235,250,0.85)", () => ctx.roundRect(-240, -370, 480, 370, 6), 5);
+      ctx.restore();
+      paint(ctx, "#9aa4ae", () => ctx.roundRect(1430, 560 - 90 * open, 40, 16, 6), 3); // handle
+      if (open > 0.5) {
+        ctx.strokeStyle = "rgba(255,255,255,0.95)";
+        ctx.lineWidth = 9;
+        ctx.lineCap = "round";
+        for (let i = 0; i < 4; i++) {
+          const p = (t * 0.5 + i / 4) % 1;
+          ctx.globalAlpha = (1 - p) * (open - 0.5) * 2;
+          ctx.beginPath();
+          ctx.moveTo(1400 - p * 600, 300 + i * 70);
+          ctx.bezierCurveTo(1300 - p * 600, 260 + i * 70, 1250 - p * 600, 340 + i * 70, 1150 - p * 600, 300 + i * 70);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+      person(ctx, {
+        x: 1300,
+        y: F,
+        look: v.look,
+        t,
+        lookAt: t < 1.5 ? [1450, 560] : [700, 800],
+        face: t < 1.5 ? 0.3 : -0.3,
+        handR: t < 1.4 ? [1450, 575 - 90 * open] : null,
+        talk: t > 1.8,
+        mood: t > 1.5 ? "happy" : "smile",
+      });
+      P.tick(ctx, 700, 620, P.pop(t, 1.6));
+    },
+  },
+
+  handwash: {
+    bg: "washroom",
+    draw(ctx, t, v) {
+      // tap on, wet, soap, rub palms and backs, rinse, dry with a paper towel
+      const spout = vanity(ctx, 1280);
+      const on = t > 0.6 && t < 5.2;
+      if (on) {
+        ctx.fillStyle = "rgba(140,200,240,0.8)";
+        ctx.fillRect(spout[0] - 5, spout[1], 10, 80);
+      }
+      paint(ctx, "#ffffff", () => ctx.roundRect(1640, 760, 70, 110, 12), 3); // soap dispenser
+      paint(ctx, "#9aa4ae", () => ctx.roundRect(1650, 740, 50, 24, 6), 3);
+      const rub = t > 1.8 && t < 4.4;
+      const r = Math.sin(t * 9) * 18;
+      let handL;
+      let handR;
+      if (t < 0.7) handR = [key(t, [[0, 1190], [0.5, spout[0] + 20]]), key(t, [[0, 1000], [0.5, spout[1] - 10]])];
+      else if (t < 1.4) (handL = [spout[0] - 30, spout[1] + 70]), (handR = [spout[0] + 20, spout[1] + 75]);
+      else if (t < 1.8) handR = [1670, 750];
+      else if (rub) (handL = [1180 + r, 900 - r * 0.4]), (handR = [1220 - r, 905 + r * 0.4]);
+      else if (t < 5.2) (handL = [spout[0] - 30, spout[1] + 70 + r * 0.3]), (handR = [spout[0] + 20, spout[1] + 75 - r * 0.3]);
+      else (handL = [1170, 930 + r * 0.5]), (handR = [1230, 935 - r * 0.5]);
+      person(ctx, {
+        x: 1200,
+        y: F,
+        look: v.look,
+        t,
+        face: 0.4,
+        lean: t < 1.8 || (t > 4.4 && t < 5.2) ? 0.5 : 0.1,
+        lookAt: rub ? [1200, 900] : [spout[0], spout[1] + 60],
+        handL,
+        handR,
+        hold: (c) => {
+          if (rub) for (let i = 0; i < 6; i++) paint(c, "rgba(255,255,255,0.9)", () => c.arc(1200 + Math.sin(i * 2 + t * 3) * 40, 890 + Math.cos(i * 3 + t * 2) * 30, 8 + (i % 3) * 4, 0, TAU), 2);
+          if (t > 5.2) paint(c, "#f5f1e6", () => c.roundRect(1160, 900, 90, 70, 8), 2); // paper towel
+        },
+      });
+      P.tick(ctx, 700, 620, P.pop(t, 5.6));
+    },
+  },
+
+  waste: {
+    bg: "openoffice",
+    draw(ctx, t, v) {
+      // lift the liner out by its edges, tie it, carry it by the knot away from the legs, into the trolley sack
+      const T = 7.4;
+      const u = t % T;
+      const binX = 640;
+      const rimY = F - 150;
+      cleanersTrolley(ctx, 1260, 0.35 + Math.min(0.6, Math.floor(t / T) * 0.2 + (u > 4.3 ? 0.2 : 0)));
+      P.deskBin(ctx, binX, F + 4, u < 1.3 || u > 5.6);
+      const stage = u < 1.3 ? "reach" : u < 2.1 ? "lift" : u < 2.9 ? "tie" : u < 4.3 ? "carry" : "after";
+      let handL = null;
+      let handR = null;
+      let crouch = 0;
+      let face;
+      let lookAt = [binX, rimY];
+      if (stage === "reach") {
+        crouch = span(u, 0.3, 1.0);
+        handL = lerp([700, 1020], [binX - 58, rimY - 6], span(u, 0.4, 1.0));
+        handR = lerp([900, 1020], [binX + 58, rimY - 6], span(u, 0.4, 1.0));
+      } else if (stage === "lift") {
+        crouch = 1 - span(u, 1.3, 2.0) * 0.8;
+        const y = lerp(rimY - 6, 920, span(u, 1.3, 2.0));
+        handL = [lerp(binX - 58, 700, span(u, 1.3, 2.0)), y];
+        handR = [lerp(binX + 58, 800, span(u, 1.3, 2.0)), y];
+        lookAt = [750, 960];
+      } else if (stage === "tie") {
+        crouch = 0.2 * (1 - span(u, 2.1, 2.9));
+        const tw = Math.sin(u * 14) * 10;
+        handL = [lerp(700, 735, span(u, 2.1, 2.4)) + tw, 900 - tw * 0.5];
+        handR = [lerp(800, 765, span(u, 2.1, 2.4)) - tw, 900 + tw * 0.5];
+        lookAt = [750, 920];
+      } else if (stage === "carry") {
+        face = 0.5;
+        handR = [key(u, [[2.9, 830], [3.4, 980], [3.9, 1200], [4.3, 1240]]), key(u, [[2.9, 900], [3.4, 960], [3.9, 860], [4.3, 880]])];
+        lookAt = [1250, 900];
+      } else if (u < 5.6) {
+        face = 0.2;
+        lookAt = [binX, rimY];
+      } else {
+        // a fresh liner goes in
+        crouch = span(u, 5.6, 6.1) * (1 - span(u, 6.6, 7.2));
+        handL = u < 6.6 ? [binX - 58, rimY - 4] : null;
+        handR = u < 6.6 ? [binX + 58, rimY - 4] : null;
+      }
+      person(ctx, {
+        x: 860,
+        y: F,
+        look: v.look,
+        t,
+        gloves: NITRILE,
+        crouch,
+        face,
+        lookAt,
+        lean: stage === "reach" ? -0.4 * span(u, 0.4, 1.0) : stage === "carry" ? 0.35 * span(u, 3.3, 3.9) : 0,
+        handL,
+        handR,
+        hold: (c, h) => {
+          if (stage === "lift") P.openBag(c, h.L, h.R);
+          else if (stage === "tie") P.binBag(c, [(h.L[0] + h.R[0]) / 2, (h.L[1] + h.R[1]) / 2 + 10], "tied", "#2f3440", 0.9);
+          else if (stage === "carry" && u < 4.1) P.binBag(c, [h.R[0], h.R[1] + 16], "tied", "#2f3440", 0.9);
+          else if (stage === "carry") P.binBag(c, [h.R[0], h.R[1] + 16 + span(u, 4.1, 4.3) * 120], "tied", "#2f3440", 0.9);
+        },
+      });
+    },
+  },
+
+  hazwaste: {
+    bg: "binstore",
+    draw(ctx, t, v) {
+      // hazardous waste goes in a labelled yellow bag and its own bin, never with general waste
+      const lid = span(t, 3.2, 3.6) * (1 - span(t, 4.4, 4.8));
+      P.wheelieBin(ctx, 640, F, 0, "#2f3440");
+      P.wheelieBin(ctx, 1380, F, lid, "#e5b31a");
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 30px 'Segoe UI', Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("GENERAL", 640, F - 200);
+      ctx.fillStyle = "#1d2433";
+      ctx.fillText("HAZARDOUS", 1380, F - 200);
+      const w = walkAt(Math.max(0, t - 1.4), { x0: 0, speed: 200 });
+      const x = t < 1.4 ? 820 : Math.min(1150, 820 + w.x);
+      const walking = t > 1.4 && x < 1150;
+      const labelled = t > 1.0;
+      const dropped = t > 4.2;
+      person(ctx, {
+        x,
+        y: F,
+        look: v.look,
+        t,
+        gloves: NITRILE,
+        walk: walking ? w.walk : null,
+        face: walking ? 0.55 : undefined,
+        lookAt: t < 1.4 ? [880, 900] : [1380, 900],
+        lean: t > 3.4 && t < 4.4 ? 0.5 : 0,
+        handL: t < 1.4 ? [key(t, [[0, 820], [0.6, 900], [1.0, 880]]), key(t, [[0, 1000], [0.6, 960], [1.0, 1000]])] : t > 3.0 && t < 4.6 ? [1300, F - 380 - lid * 120] : null,
+        handR: t < 1.4 ? [910, 900] : t < 4.2 ? [key(t, [[1.4, 950], [3.4, x + 110], [3.9, 1360]]), key(t, [[1.4, 900], [3.4, 920], [3.9, 860]])] : null,
+        hold: (c, h) => {
+          if (!dropped) {
+            P.binBag(c, [h.R[0], h.R[1] + 14], "tied", "#f2c230", 0.85);
+            if (labelled) {
+              paint(c, "#ffffff", () => c.roundRect(h.R[0] - 30, h.R[1] + 100, 60, 40, 4), 2);
+              c.fillStyle = "#d6332f";
+              c.fillRect(h.R[0] - 22, h.R[1] + 110, 44, 8);
+            }
+          }
+        },
+      });
+      P.tick(ctx, 1600, 600, P.pop(t, 4.8));
+    },
+  },
+
+  wipe: {
+    bg: "washroom",
+    draw(ctx, t, v) {
+      // the right colour cloth for the area, sprayed on the cloth, wiped in overlapping strokes
+      vanity(ctx, 1280);
+      const c = v.colour || "#2f6fd6";
+      const spraying = t % 6 < 0.8;
+      const s = Math.sin(t * 3.2);
+      const wipeAt = [1360 + 120 * s, 926 + 6 * Math.cos(t * 6.4)];
+      person(ctx, {
+        x: 1180,
+        y: F,
+        look: v.look,
+        t,
+        gloves: NITRILE,
+        face: 0.45,
+        lean: spraying ? 0.1 : 0.45 + 0.1 * s,
+        lookAt: spraying ? [1240, 880] : wipeAt,
+        handR: spraying ? [1230, 880] : wipeAt,
+        handL: spraying ? [1180, 870] : [1110, 1000],
+        hold: (cx, h) => {
+          if (spraying) {
+            P.sprayBottle(cx, h.L[0] - 10, h.L[1] - 30, 0.5, "#2f6fd6", 0.85);
+            P.mist(cx, h.L[0] + 20, h.L[1] - 40, 1, t, 0.4);
+          } else P.sprayBottle(cx, 1720, 900, 0, "#2f6fd6", 0.8);
+          P.cloth(cx, h.R[0] + 4, h.R[1] + 4, c, s * 0.2);
+        },
+      });
+      if (!spraying) {
+        P.sparkle(ctx, 1500, 900, t, 0);
+        P.sparkle(ctx, 1640, 880, t, 2);
+      }
+    },
+  },
+
+  report: {
+    bg: "office",
+    draw(ctx, t, v) {
+      // a leak spotted: tell the supervisor straight away, who writes it down
+      const drip = (t * 1.4) % 1;
+      paint(ctx, "#cfd8df", () => ctx.roundRect(300, 0, 300, 40, 0), 3);
+      ctx.fillStyle = "rgba(120,180,230,0.9)";
+      ctx.beginPath();
+      ctx.ellipse(450, 60 + drip * 1100, 9, 14, 0, 0, TAU);
+      ctx.fill();
+      P.wetPatch(ctx, 450, F, 260, 1);
+      P.wetFloorSign(ctx, 640, F, 1, 0.85);
+      const pointing = t % 4 < 1.6;
+      person(ctx, {
+        x: 930,
+        y: F,
+        look: v.look,
+        t,
+        talk: true,
+        lookAt: pointing ? [450, 400] : [1350, 720],
+        face: -0.1,
+        handL: pointing ? [760, 800] : null,
+        handR: !pointing ? [1010, 960 - 30 * Math.max(0, Math.sin(t * 4))] : null,
+      });
+      const write = Math.sin(t * 8) * 8;
+      person(ctx, {
+        x: 1350,
+        y: F,
+        look: BOSS,
+        t: t + 0.4,
+        tabard: false,
+        lookAt: [1330, 930],
+        tilt: 0.04 * Math.sin(t * 2.6),
+        handL: [1300, 930],
+        handR: [1350 + write, 900 + write * 0.4],
+        hold: (c, h) => {
+          P.clipboard(c, h.L[0] + 30, h.L[1] - 20, Math.min(3, Math.floor(t / 1.5)), -0.2, 0.9);
+          P.pen(c, h.R[0] - 6, h.R[1] - 2);
+        },
+      });
+      P.hazardBadge(ctx, 450, 820, P.pop(t, 0.3));
+    },
+  },
+
+  training: {
+    bg: "office",
+    draw(ctx, t, v) {
+      // a toolbox talk: the supervisor goes through the points, the team listens and asks
+      const bx = 520;
+      limb(ctx, [[bx - 120, F], [bx - 40, 600]], 12, "#7a5a3a");
+      limb(ctx, [[bx + 120, F], [bx + 40, 600]], 12, "#7a5a3a");
+      paint(ctx, "#ffffff", () => ctx.roundRect(bx - 200, 420, 400, 380, 8), 4);
+      ctx.fillStyle = "#1f7a4d";
+      ctx.fillRect(bx - 180, 440, 360, 56);
+      ctx.fillStyle = "#fff";
+      ctx.font = "800 30px 'Segoe UI', Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("TOOLBOX TALK", bx, 468);
+      const item = Math.min(4, Math.floor(t / 1.6));
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = "#cfd8df";
+        ctx.fillRect(bx - 120, 530 + i * 64, 270, 18);
+        if (i < item) P.tick(ctx, bx - 150, 540 + i * 64, 0.36);
+      }
+      person(ctx, {
+        x: 880,
+        y: F,
+        look: BOSS,
+        t,
+        tabard: false,
+        talk: true,
+        lookAt: t % 3.2 < 1.2 ? [bx, 560] : [1300, 700],
+        handL: t % 3.2 < 1.2 ? [bx + 170, 548 + Math.min(3, item) * 64] : [830, 960],
+        handR: [960, 990 - 30 * Math.max(0, Math.sin(t * 3))],
+      });
+      const ask = t % 6 > 4 && t % 6 < 5.4;
+      person(ctx, { x: 1260, y: F + 20, look: v.look, t: t + 0.5, lookAt: [880, 720], tilt: 0.05 * Math.sin(t * 2.4), handR: ask ? [1350, 640] : null, mood: ask ? "o" : "smile" });
+      person(ctx, { x: 1560, y: F + 10, s: 0.98, look: v.look2, t: t + 1.1, lookAt: [880, 720], tilt: 0.05 * Math.sin(t * 2.1 + 1) });
+    },
+  },
+
+  mewp: {
+    bg: "openoffice",
+    zoom: 1.0,
+    draw(ctx, t, v) {
+      // cones round the base, harness clipped to the anchor, then rise and clean the high glazing
+      for (const x of [330, 1590]) P.cone(ctx, x, F + 40, 0.9);
+      const rise = span(t, 0.8, 3.0);
+      const top = F - 150 - rise * 330;
+      paint(ctx, "#f2c230", () => ctx.roundRect(600, F - 110, 720, 90, 12));
+      for (const x of [660, 1260]) paint(ctx, "#2b2f3a", () => ctx.arc(x, F - 18, 28, 0, TAU), 3);
+      const n = 3;
+      const step = (F - 110 - (top + 40)) / n;
+      for (let i = 0; i < n; i++) {
+        const y0 = F - 110 - i * step;
+        limb(ctx, [[640, y0], [1280, y0 - step]], 16, "#8a96a3");
+        limb(ctx, [[1280, y0], [640, y0 - step]], 16, "#8a96a3");
+      }
+      paint(ctx, "#f2c230", () => ctx.roundRect(580, top, 760, 44, 8));
+      const wiping = t > 3.1;
+      const sq = [1000 + 160 * Math.sin(t * 1.8), top - 560 + 50 * Math.cos(t * 1.8)];
+      person(ctx, {
+        x: 880,
+        y: top,
+        look: v.look,
+        t,
+        harness: true,
+        gloves: NITRILE,
+        lookAt: wiping ? sq : [880, top - 100],
+        handL: [700, top - 200],
+        handR: wiping ? lerp([960, top - 300], [sq[0] - 20, sq[1] + 260], 0.6) : [1000, top - 200],
+        hold: (c, h) => {
+          if (wiping) {
+            limb(c, [h.R, sq], 10, "#9aa4ae");
+            paint(c, "#2b2f3a", () => c.roundRect(sq[0] - 70, sq[1] - 12, 140, 22, 6), 3);
+          }
+        },
+      });
+      // guardrails in front of the person, and the lanyard to the anchor
+      limb(ctx, [[600, top], [600, top - 200], [1320, top - 200], [1320, top]], 12, "#e0a800");
+      limb(ctx, [[600, top - 100], [1320, top - 100]], 10, "#e0a800");
+      ctx.strokeStyle = "#e0601f";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(880, top - 260);
+      ctx.quadraticCurveTo(760, top - 120, 640, top - 200);
+      ctx.stroke();
+      if (wiping) P.sparkle(ctx, sq[0] + 100, sq[1] - 60, t, 1);
+    },
+  },
+
+  extraction: {
+    bg: "openoffice",
+    draw(ctx, t, v) {
+      // the wand pushed and pulled in slow strokes, stepping back onto dry carpet; sign out, hose kept tidy
+      P.wetFloorSign(ctx, 1600, F + 20, 1, 0.9);
+      const stroke = Math.sin(t * 1.6);
+      const back = Math.min(260, t * 22);
+      const x = 980 - back;
+      const head = [x + 260 + 120 * stroke, F + 10];
+      ctx.fillStyle = "rgba(40,60,90,0.18)";
+      ctx.fillRect(x + 140, F - 30, 1000, 70); // damp, freshly cleaned strip
+      // the machine
+      P.shadow(ctx, 520, F, 260);
+      paint(ctx, "#5a6573", () => ctx.roundRect(400, F - 220, 240, 200, 26));
+      paint(ctx, "#d6332f", () => ctx.roundRect(420, F - 250, 200, 46, 14), 3);
+      for (const dx of [440, 600]) paint(ctx, "#2b2f3a", () => ctx.arc(dx, F - 16, 22, 0, TAU), 3);
+      P.mainsLead(ctx, 200, 990, [[300, F - 6]], [404, F - 120], { floorY: F - 8 });
+      const grip = [head[0] - 150, 900];
+      P.cable(ctx, [[640, F - 120], [760, F - 20], [x, F + 30], [head[0] - 60, F - 60], grip], "#2a5aa8", 14);
+      person(ctx, {
+        x,
+        y: F,
+        look: v.look,
+        t,
+        face: 0.45,
+        lookAt: head,
+        lean: 0.25 + 0.2 * stroke,
+        handR: grip,
+        handL: [grip[0] - 40, grip[1] + 60],
+        hold: () => {
+          limb(ctx, [grip, [head[0], head[1] - 20]], 12, "#9aa4ae");
+          paint(ctx, "#3a4250", () => ctx.roundRect(head[0] - 70, head[1] - 30, 140, 30, 8), 3);
+        },
+      });
+    },
+  },
+
+  compactor: {
+    bg: "binstore",
+    draw(ctx, t, v) {
+      // bag into the chute, gate shut, stand behind the line, only then press start
+      const gate = span(t, 2.2, 2.8); // 0 open .. 1 shut
+      const running = t > 3.9;
+      const shake = running ? Math.sin(t * 40) * 3 : 0;
+      ctx.save();
+      ctx.translate(shake, 0);
+      paint(ctx, "#8e99a4", () => ctx.roundRect(1020, 420, 640, F - 420, 14)); // machine
+      paint(ctx, "#2f3440", () => ctx.roundRect(1080, 560, 380, 320, 10), 3); // chute opening
+      if (gate > 0) paint(ctx, "#b8c1c9", () => ctx.roundRect(1080, 560, 380, 320 * gate, 6), 3); // gate sliding down
+      for (let i = 0; i < 12; i++) {
+        ctx.fillStyle = i % 2 ? "#2b2f3a" : "#f2c230";
+        ctx.fillRect(1080 + i * 32, 892, 32, 26);
+      }
+      paint(ctx, "#f2c230", () => ctx.roundRect(1110, 440, 320, 90, 10), 3);
+      ctx.fillStyle = "#1d2433";
+      ctx.font = "900 50px 'Segoe UI', Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("DANGER", 1270, 486);
+      ctx.restore();
+      paint(ctx, "#dfe3e8", () => ctx.roundRect(1500, 600, 120, 220, 10), 3); // control panel
+      paint(ctx, running ? "#ff6a5f" : "#7a2b2b", () => ctx.arc(1560, 650, 18, 0, TAU), 3);
+      paint(ctx, "#2f9e57", () => ctx.arc(1560, 740, 24, 0, TAU), 3);
+      ctx.fillStyle = "#f2c230";
+      ctx.fillRect(400, F + 30, 560, 14); // keep-back line on the ground
+      const atChute = t < 1.6;
+      const w = walkAt(Math.max(0, t - 4.2), { x0: 0, speed: 200 });
+      const x = t < 4.2 ? 1000 : Math.max(700, 1000 - w.x);
+      const walking = t > 4.2 && x > 700;
+      const press = t > 3.3 && t < 4.0;
+      person(ctx, {
+        x,
+        y: F,
+        look: v.look,
+        t,
+        gloves: NITRILE,
+        walk: walking ? w.walk : null,
+        face: walking ? -0.5 : 0.4,
+        lookAt: running ? [1270, 700] : press ? [1560, 740] : [1270, 720],
+        mood: "flat",
+        lean: press ? 0.9 : atChute ? 0.4 : 0,
+        handL: atChute ? [lerp(1000, 1120, span(t, 0.2, 1.0)), lerp(980, 760, span(t, 0.2, 1.0))] : t < 3 && t > 2.0 ? [1180, 560 + 320 * gate] : null,
+        handR: atChute ? [lerp(1060, 1190, span(t, 0.2, 1.0)), lerp(990, 770, span(t, 0.2, 1.0))] : press ? [1540, 740] : null,
+        hold: (c, h) => {
+          if (t < 1.2) P.binBag(c, [(h.L[0] + h.R[0]) / 2, (h.L[1] + h.R[1]) / 2 - 10], "tied", "#2f3440", 0.9);
+        },
+      });
+      P.tick(ctx, 520, 600, P.pop(t, 4.6));
+    },
+  },
+
+  window: {
+    bg: "openoffice",
+    zoom: 1.12,
+    draw(ctx, t, v) {
+      // reach with the pole from the ground instead of climbing or stretching
+      const s = Math.sin(t * 1.5);
+      const head = [1080 + 170 * s, 300 + 120 * ((t * 0.25) % 1)];
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.fillRect(head[0] - 80, 120, 160, head[1] - 120);
+      const base = [880, 1010];
+      const dir = [head[0] - base[0], head[1] - base[1]];
+      const at = (u) => [base[0] + dir[0] * u, base[1] + dir[1] * u];
+      person(ctx, {
+        x: 730,
+        y: F,
+        look: v.look,
+        t,
+        gloves: NITRILE,
+        lookAt: head,
+        handR: at(0.05),
+        handL: at(0.38),
+        hold: (c) => {
+          limb(c, [base, head], 12, "#9aa4ae");
+          paint(c, "#2b2f3a", () => c.roundRect(head[0] - 80, head[1] - 12, 160, 24, 6), 3);
+          for (let i = 0; i < 4; i++) {
+            const p = (t * 0.9 + i / 4) % 1;
+            c.fillStyle = "rgba(120,180,230,0.8)";
+            c.beginPath();
+            c.ellipse(head[0] - 50 + i * 32, head[1] + 20 + p * 260, 6, 10, 0, 0, TAU);
+            c.fill();
+          }
+        },
+      });
+      P.sparkle(ctx, head[0] + 120, head[1] - 40, t, 2);
+    },
+  },
+
+  weather: {
+    bg: "openoffice",
+    draw(ctx, t, v) {
+      // rain and poor light outside: outside glazing waits for another day
+      ctx.fillStyle = "rgba(60,70,90,0.45)";
+      ctx.fillRect(90, 110, W - 180, 600);
+      ctx.strokeStyle = "rgba(220,235,250,0.7)";
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 60; i++) {
+        const x = ((i * 97 + t * 300) % (W - 200)) + 100;
+        const y = ((i * 53 + t * 900) % 560) + 120;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 10, y + 34);
+        ctx.stroke();
+      }
+      const shake = t > 0.8 && t < 2.4 ? 0.12 * Math.sin(t * 9) : 0;
+      person(ctx, {
+        x: 960,
+        y: F,
+        look: v.look,
+        t,
+        lookAt: t < 2.6 ? [1100, 400] : [700, 900],
+        tilt: shake,
+        mood: t < 2.6 ? "worried" : "smile",
+        talk: t > 2.6,
+        handR: t > 2.8 ? [1060, 960 - 30 * Math.max(0, Math.sin(t * 3))] : null,
+      });
+      P.cross(ctx, 1500, 560, P.pop(t, 1.0) * (1 - span(t, 2.6, 2.9)));
+      P.tick(ctx, 1500, 560, P.pop(t, 2.9));
+    },
+  },
+
+  noise: {
+    bg: "corridor",
+    draw(ctx, t, v) {
+      // ear defenders on, then walk the scrubber-dryer slowly down the corridor
+      const on = t > 1.0;
+      const go = t > 1.4;
+      const w = walkAt(Math.max(0, t - 1.4), { x0: 0, speed: 90 });
+      const raw = 600 + w.x;
+      const xx = raw > 1700 ? ((raw - 1700) % 2400) - 700 : raw;
+      const mx = xx + 260;
+      ctx.fillStyle = "rgba(40,60,90,0.12)";
+      ctx.fillRect(0, F + 10, Math.max(0, mx - 120), 40);
+      person(ctx, {
+        x: xx,
+        y: F,
+        look: v.look,
+        t,
+        earDefenders: on,
+        walk: go ? w.walk : null,
+        face: go ? 0.5 : 0,
+        lookAt: go ? [mx + 200, F] : [xx, 640],
+        handL: go ? [mx - 120, 950] : t > 0.3 ? [xx - 70, 690] : null,
+        handR: go ? [mx - 80, 960] : t > 0.3 ? [xx + 70, 690] : null,
+      });
+      // the machine, in front of the person's legs
+      P.shadow(ctx, mx, F + 20, 320);
+      paint(ctx, "#2f6fd6", () => ctx.roundRect(mx - 130, F - 190, 260, 180, 30));
+      paint(ctx, "#2b2f3a", () => ctx.roundRect(mx - 150, F - 30, 300, 40, 12), 3);
+      limb(ctx, [[mx - 110, F - 170], [mx - 120, 950]], 12, "#5d6673");
+      if (go) P.noiseLines(ctx, mx + 140, F - 120, t, 1, "#f2a03d");
+      P.tick(ctx, 1560, 600, P.pop(t, 1.1));
+    },
+  },
+
+  injury: {
+    bg: "openoffice",
+    draw(ctx, t, v) {
+      // what happens if the controls are not followed: a strained back
+      P.cardboardBox(ctx, 1150, F + 10, 200, 150);
+      const wince = 0.06 * Math.sin(t * 2.2);
+      person(ctx, {
+        x: 880,
+        y: F,
+        look: v.look,
+        t,
+        crouch: 0.15,
+        lean: -0.25 + wince,
+        mood: "worried",
+        lookAt: [700, 700],
+        handL: [800, 990],
+        handR: [960, 995],
+      });
+      ctx.strokeStyle = "#d6332f";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      for (let i = 0; i < 3; i++) {
+        ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6 + i);
+        ctx.beginPath();
+        ctx.moveTo(1000 + i * 8, 900 + i * 30);
+        ctx.lineTo(1040 + i * 8, 890 + i * 30);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      if (t > 1.2) {
+        const w = walkAt(Math.max(0, t - 1.2), { x0: 0, speed: 180 });
+        const x = Math.max(1330, 1800 - w.x);
+        person(ctx, {
+          x,
+          y: F + 20,
+          look: v.look2,
+          t,
+          walk: x > 1330 ? w.walk : null,
+          face: -0.5,
+          lookAt: [880, 760],
+          mood: "worried",
+          handR: [x + 60, 990],
+          hold: (c, h) => P.firstAidKit(c, h.R[0], h.R[1]),
+        });
+      }
+    },
+  },
+
+  inspect: {
+    bg: "openoffice",
+    draw(ctx, t, v) {
+      // walking the area with the assessment: each hazard spotted is checked off
+      const hazards = [520, 960, 1380];
+      P.wetPatch(ctx, 520, F + 10, 240, 1);
+      P.vacuum(ctx, 1150, F - 20);
+      P.mainsLead(ctx, 760, 990, [[860, F + 8], [980, F - 4]], [1072, F - 90], { floorY: F - 6 });
+      P.cardboardBox(ctx, 1380, F + 10, 150, 110);
+      const w = walkAt(t, { x0: 0, speed: 120 });
+      const x = 420 + Math.min(w.x, 1000);
+      const seen = (hx) => x - 140 > hx - 80;
+      person(ctx, {
+        x: x - 140,
+        y: F + 60,
+        look: BOSS,
+        t,
+        tabard: false,
+        walk: w.x < 1000 ? w.walk : null,
+        face: 0.5,
+        lookAt: [x + 60, F],
+        handL: [x - 200, 940],
+        handR: [x - 130, 930 + 6 * Math.sin(t * 8)],
+        hold: (c, h) => {
+          P.clipboard(c, h.L[0] + 20, h.L[1] - 20, hazards.filter(seen).length, 0.1, 0.9);
+          P.pen(c, h.R[0], h.R[1]);
+        },
+      });
+      for (const hx of hazards) {
+        if (seen(hx)) P.tick(ctx, hx, F - 230, P.pop(t, (hx - 80 - 280) / 120 + 0.01, 0.4));
+        else P.hazardBadge(ctx, hx, F - 210, 0.8);
+      }
+    },
+  },
+
+  buildup: {
+    bg: "office",
+    draw(ctx, t, v) {
+      // boxes piled against a heater are a fire risk: move them away and take them for recycling
+      paint(ctx, "#f4f6f8", () => ctx.roundRect(260, 860, 360, 200, 12), 3); // heater
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = "#d9dee3";
+        ctx.fillRect(285 + i * 56, 880, 30, 160);
+      }
+      const glow = 0.5 + 0.5 * Math.sin(t * 3);
+      ctx.strokeStyle = `rgba(255,120,60,${0.5 * glow})`;
+      ctx.lineWidth = 6;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(320 + i * 110, 840);
+        ctx.quadraticCurveTo(340 + i * 110, 800, 320 + i * 110, 760);
+        ctx.stroke();
+      }
+      const holding = t > 1.0 && t < 3.6;
+      const moved = t >= 3.6;
+      if (t <= 1.0) P.cardboardBox(ctx, 680, F + 10, 200, 150);
+      P.cardboardBox(ctx, 1560, F + 10, 200, 150);
+      if (moved) P.cardboardBox(ctx, 1560, F - 140, 200, 150);
+      P.hazardBadge(ctx, 620, 720, P.pop(t, 0.2) * (1 - span(t, 1.4, 1.7)));
+      const w = walkAt(Math.max(0, t - 1.6), { x0: 0, speed: 200 });
+      const x = t < 1.6 ? 860 : Math.min(1330, 860 + w.x);
+      const walking = t > 1.6 && x < 1330;
+      const crouch = span(t, 0.5, 1.0) * (1 - span(t, 1.1, 1.6)) + span(t, 3.0, 3.4) * (1 - span(t, 3.6, 4.0)) * 0.5;
+      const by = t < 1.6 ? lerp(F + 10, 1050, span(t, 1.1, 1.6)) : t < 3.0 ? 1050 : lerp(1050, F - 140, span(t, 3.0, 3.5));
+      const bx = t < 1.6 ? lerp(680, x, span(t, 1.0, 1.6)) : t < 3.0 ? x : lerp(x, 1560, span(t, 3.0, 3.5));
+      person(ctx, {
+        x,
+        y: F,
+        look: v.look,
+        t,
+        walk: walking ? w.walk : null,
+        face: walking ? 0.55 : undefined,
+        crouch,
+        lookAt: t < 1.4 ? [680, F - 100] : [1560, 1000],
+        handL: holding ? [bx - 96, by - 75] : t > 0.5 && t <= 1.0 ? [680 - 96, F - 70] : null,
+        handR: holding ? [bx + 96, by - 75] : t > 0.5 && t <= 1.0 ? [680 + 96, F - 70] : null,
+        hold: (c) => holding && P.cardboardBox(c, bx, by, 200, 150),
+      });
+      P.tick(ctx, 620, 620, P.pop(t, 3.8));
+    },
+  },
+
+  thumbs: {
+    bg: "office",
+    draw(ctx, t, v) {
+      // sign the declaration, hand it back, thumbs up
+      const signing = t < 2.2;
+      const w = Math.sin(t * 9) * 10;
+      person(ctx, {
+        x: 1180,
+        y: F,
+        look: BOSS,
+        t: t + 0.6,
+        tabard: false,
+        lookAt: signing ? [1000, 900] : [820, 720],
+        handL: [1080, 920],
+        mood: "happy",
+        hold: (c, h) => P.clipboard(c, h.L[0] - 40, h.L[1] - 30, signing ? 3 : 4, 0.15, 0.95),
+      });
+      person(ctx, {
+        x: 820,
+        y: F,
+        look: v.look,
+        t,
+        lookAt: signing ? [1040, 900] : [1500, 700],
+        mood: signing ? "smile" : "happy",
+        handR: signing ? [1020 + w, 900 + w * 0.3] : [900, 820],
+        thumbsUp: signing ? null : "R",
+        hold: (c, h) => signing && P.pen(c, h.R[0] - 4, h.R[1]),
+      });
+      P.tick(ctx, 1560, 560, P.pop(t, 2.4));
     },
   },
 };
@@ -966,21 +1464,22 @@ export const SCENE_NAMES = Object.keys(SCENES);
 
 /** Pick the people for a video: two different looks, chosen by a number. */
 export function cast(seed) {
-  const a = LOOKS[seed % LOOKS.length];
-  const b = LOOKS[(seed + 1) % LOOKS.length];
-  return { look: a, look2: b };
+  return { look: LOOKS[seed % LOOKS.length], look2: LOOKS[(seed + 1) % LOOKS.length] };
 }
 
 export function sceneVariant(seed, text) {
   return { ...cast(seed), colour: namedColour(text) };
 }
 
+/**
+ * Draw a scene. variant.shot varies the framing from cut to cut:
+ * 0 the scene's usual shot, 1 a little wider, 2 a little closer.
+ */
 export function drawScene(ctx, name, t, variant) {
-  const sc = SCENES[name];
+  const sc = SCENES[name] || SCENES.briefing;
   ctx.save();
-  // Camera close to the people (like the reference style), slowly pushing in.
-  // Working-at-height scenes need a wider shot to keep the person in frame.
-  const z = (sc.zoom ?? 1.32) + 0.05 * easeOut(t / 6);
+  const shot = [1, 0.92, 1.08][variant.shot || 0];
+  const z = (sc.zoom ?? 1.25) * shot + 0.04 * easeOut(t / 6);
   ctx.translate(W / 2, H * 0.97);
   ctx.scale(z, z);
   ctx.translate(-W / 2, -H * 0.97);

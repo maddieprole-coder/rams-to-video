@@ -47,8 +47,13 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
 - Animated style: cartoon cleaners in tabards on office sites act out what is being
   said (see below). It is encoded at a set 3.5 Mbit/s, so an 85-second video is about
   37 MB. The whole video is cartoon (no document pages): every person breathes,
-  shifts their weight and gestures while talking, one scene pushes the next in, and
-  there is a title card, captions and a progress bar.
+  blinks and talks, and acts out the job the way it is really done on site (the
+  liner is lifted out by its edges and tied before it is carried; the phone comes
+  out of a pocket, is dialled, then goes to the ear; a box is lifted with bent
+  knees). Scenes change with a cut and a new framing, and there is a title card,
+  captions and a progress bar.
+- Every cable on screen runs to a wall socket (or, when the job says to unplug,
+  to a plug lying on the floor): nothing has a loose end.
 - A *Stop* button for each video, and the *Stop after declaration* setting is now saved.
 - Fixed: instruction lines such as "DO NOT compress glass" were read as headings
   ("For DO NOT compress glass, ...").
@@ -57,18 +62,23 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
 
 `src/scenes.js` holds the cartoon scenes and the rules that pick one for each sentence.
 A sentence with no match keeps the scene before it running; the opening lines show a
-supervisor briefing a cleaner. A scene shorter than 2.6 seconds is folded into the one before. To see every scene animated, run:
+supervisor briefing a cleaner. For a "hazard: control" sentence the hazard picks the
+scene, unless it is only an injury, when the control does. A scene shorter than 2.6
+seconds is folded into the one before. To see every scene animated, run:
 
 ```bash
 npm run dev
 ```
 
-Then open `http://localhost:5173/tools/scenes.html`.
+Then open `http://localhost:5173/tools/scenes.html`. Add `?t=2` to freeze every scene
+at one moment, or `?scene=waste&step=0.5` for one scene as a strip of moments
+(`&cols=2&n=4` for bigger frames).
 
 Current scenes: wet floor, clutter, PPE, chemicals, evacuation, calling 999, sharps,
 lifting, electrical (vacuum cable check), ladders, MEWP / scissor lift, wet extraction,
-compactor, window cleaning, ventilation, hand washing, waste, wiping, reporting,
-training, sign-off.
+compactor, window cleaning, ventilation, hand washing, waste, hazardous waste, wiping,
+reporting, training, noise, injury and first aid, bad weather, a supervisor's
+inspection, combustible build-up, sign-off.
 
 ## Code map
 
@@ -82,7 +92,9 @@ training, sign-off.
 | `src/stretch.js` | Pitch-preserving time stretch |
 | `src/video.js` | Timeline, fitting to 60–90 s, MP4 encoding (WebCodecs) |
 | `src/animate.js` | Animated style: camera, title, captions, scenes |
-| `src/scenes.js` | Cartoon cleaners and settings |
+| `src/rig.js` | The character: posed by hand targets (two-bone IK with soft tapered arms, shoulders that follow the hands, gripping hands), crouch, sit, walk, lean, face, moods and PPE |
+| `src/props.js` | Equipment and props: mops, signs, bins and bags, vacuums with mains leads, ladders, phones, boxes and more |
+| `src/scenes.js` | The settings, the scenes (keyframed acting) and the rules that pick a scene for each sentence |
 | `src/main.js` | The page: settings, jobs, batch runner |
 
 ## Development

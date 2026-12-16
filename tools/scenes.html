@@ -4,23 +4,36 @@
 <style>body{font:14px system-ui;margin:16px;background:#f5f7fa}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}canvas{width:100%;border:1px solid #ccc;background:#fff}figure{margin:0}</style></head>
 <body>
 <h1>Scene gallery</h1>
-<p>Every cartoon scene, animated. Open with <code>npm run dev</code> then <code>/tools/scenes.html</code>. Add <code>?t=1.5</code> to freeze all scenes at one moment.</p>
+<p>Every cartoon scene, animated. Open with <code>npm run dev</code> then <code>/tools/scenes.html</code>.
+Add <code>?t=1.5</code> to freeze all scenes at one moment, or <code>?scene=waste</code> to show one scene as a strip of moments.</p>
 <div class="g" id="g"></div>
 <script type="module">
 import { SCENE_NAMES, drawScene, sceneVariant } from "../src/scenes.js";
-const frozen = new URLSearchParams(location.search).get("t");
-const items = SCENE_NAMES.map((name, i) => {
+const q = new URLSearchParams(location.search);
+const frozen = q.get("t");
+const one = q.get("scene");
+if (q.get("cols")) document.getElementById("g").style.gridTemplateColumns = `repeat(${q.get("cols")},1fr)`;
+const make = (label) => {
   const c = document.createElement("canvas"); c.width = 1920; c.height = 1440;
-  const f = document.createElement("figure"); f.append(c, Object.assign(document.createElement("figcaption"), { textContent: name }));
+  const f = document.createElement("figure"); f.append(c, Object.assign(document.createElement("figcaption"), { textContent: label }));
   document.getElementById("g").append(f);
-  return { name, ctx: c.getContext("2d"), v: sceneVariant(i, "use the blue cloth") };
-});
-const t0 = performance.now();
-function frame() {
-  const t = frozen !== null ? +frozen : (performance.now() - t0) / 1000;
-  for (const it of items) drawScene(it.ctx, it.name, t, it.v);
-  if (frozen === null) requestAnimationFrame(frame); else document.body.dataset.ready = "1";
+  return c.getContext("2d");
+};
+if (one) {
+  // a strip: the scene at 12 moments, 0.5 s apart from ?from= (default 0)
+  const from = +(q.get("from") || 0), step = +(q.get("step") || 0.5);
+  const n = +(q.get("n") || 12);
+  for (let i = 0; i < n; i++) drawScene(make(`${one} @ ${(from + i * step).toFixed(1)} s`), one, from + i * step, sceneVariant(0, ""));
+  document.body.dataset.ready = "1";
+} else {
+  const items = SCENE_NAMES.map((name, i) => ({ name, ctx: make(name), v: sceneVariant(i, "use the blue cloth") }));
+  const t0 = performance.now();
+  const frame = () => {
+    const t = frozen !== null ? +frozen : (performance.now() - t0) / 1000;
+    for (const it of items) drawScene(it.ctx, it.name, t, it.v);
+    if (frozen === null) requestAnimationFrame(frame); else document.body.dataset.ready = "1";
+  };
+  frame();
 }
-frame();
 </script>
 </body></html>
