@@ -386,7 +386,6 @@ export function person(ctx, o) {
 
   if (o.tabard !== false) {
     const tab = look.tabard;
-    // Curved tabard / apron that hugs the torso without looking like a box
     const tabPath = () => {
       ctx.moveTo(-50, sh - 2);
       ctx.quadraticCurveTo(-24, sh + 2, -16, sh + 4);
@@ -400,7 +399,6 @@ export function person(ctx, o) {
     paint(ctx, tab, tabPath);
     softTone(ctx, tabPath, tab, -8);
 
-    // Subtle hem trim, rounded pocket, and badge
     ctx.strokeStyle = shade(tab, 28);
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -413,7 +411,6 @@ export function person(ctx, o) {
     ctx.fillStyle = tab;
     ctx.fillRect(22, sh + 46, 18, 3.5);
   } else {
-    // Supervisor shirt collar and buttons
     ctx.fillStyle = shade(top, 26);
     ctx.beginPath();
     ctx.moveTo(-20, sh - 4);
@@ -449,7 +446,7 @@ export function person(ctx, o) {
   drawHead(ctx, o, look, face, eye, t, seed);
   ctx.restore();
 
-  // Front arm pass (for hands raised or crossing in front of body)
+  // Front arm pass
   for (const [Sx, A, c, bare, sd] of [
     [SL, armL, top, bareL, "L"],
     [SR, armR, shade(top, -5), bareR, "R"],
@@ -783,7 +780,6 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
   const fx = face * 18;
   const style = look.hairStyle || "short";
 
-  // Natural head contour: rounded crown, gentle cheek/jaw taper, soft chin
   const headPath = () => {
     ctx.moveTo(0, -R);
     ctx.bezierCurveTo(R * 0.62, -R, R * 0.94, -R * 0.56, R * 0.9, -R * 0.05);
@@ -793,7 +789,6 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
     ctx.closePath();
   };
 
-  // Hair behind head
   if (style === "bob" || style === "long") {
     const hLen = style === "long" ? R * 1.75 : R * 1.35;
     paint(ctx, hair, () => ctx.roundRect(-R * 0.95, -R * 0.95, R * 1.9, hLen, 42), 2.6);
@@ -805,17 +800,14 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
     paint(ctx, hair, () => ctx.ellipse(0, -R - 12, 28, 24, 0, 0, TAU), 2.6);
   }
 
-  // Ears
   for (const sd of [-1, 1]) {
     if (sd * face < -0.35) continue;
     paint(ctx, skin, () => ctx.ellipse(sd * (R * 0.88) - face * 9, 8, 12, 18, 0, 0, TAU), 2.6);
   }
 
-  // Head & subtle shading
   paint(ctx, skin, headPath);
   softTone(ctx, headPath, skin, -8);
 
-  // Hair cap / fringe anchored cleanly over the crown so no gap shows
   ctx.save();
   headPath();
   ctx.clip();
@@ -850,7 +842,6 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
     }
   }
 
-  // Eyes
   const bt = (t + hash(seed) * 5) % 4.3;
   const blink =
     bt < 0.12 ||
@@ -883,7 +874,6 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
     ctx.fill();
   }
 
-  // Eyebrows
   const mood = o.mood || "smile";
   const lift = mood === "worried" || mood === "o" ? 6 : 0;
   ctx.strokeStyle = shade(hair, -22);
@@ -902,7 +892,6 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
     ctx.stroke();
   }
 
-  // Nose
   ctx.strokeStyle = shade(skin, -26);
   ctx.lineWidth = 3.5;
   ctx.beginPath();
@@ -910,7 +899,6 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
   ctx.quadraticCurveTo(fx * 1.2 + 8 * Math.sign(face || 1), 21, fx * 1.2 - 2, 23);
   ctx.stroke();
 
-  // Soft cheeks
   ctx.fillStyle = "rgba(235,115,110,0.15)";
   for (const sd of [-1, 1]) {
     ctx.beginPath();
@@ -918,7 +906,6 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
     ctx.fill();
   }
 
-  // Mouth
   const mx = fx * 1.15;
   const my = 39;
   let open = 0;
@@ -951,7 +938,6 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
     ctx.stroke();
   }
 
-  // Glasses, goggles, ear defenders
   if (look.glasses && !o.goggles) {
     ctx.strokeStyle = "#2a2230";
     ctx.lineWidth = 3.5;
@@ -989,6 +975,3 @@ export function walkAt(t, { x0, speed = 170, t0 = 0, stride = 240, s = 1 }) {
   const d = Math.max(0, t - t0) * speed;
   return { x: x0 + d, walk: d / (stride * s) };
 }
-```[cite: 1]
-
-When you test this, share how the heads, tabards, and poses look—if they still feel a bit stiff, the next big jump in realism comes from how `scenes.js` poses their arms and props rather than standing them at rest[cite: 1].
