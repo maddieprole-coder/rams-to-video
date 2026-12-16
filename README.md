@@ -55,8 +55,10 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
 - No scene is shown twice in a video. When the ready-made scenes for a line have
   been used, or one has run long, a scene is generated from what the line says
   (`src/compose.js`): where it happens, the equipment it names, what the cleaner
-  should do (check, clean, put out, carry, wear, report, stop, clear) and who else
-  is there. The cleaner walks up, does it, and the warning turns into a tick.
+  should do (check, clean, put out, carry, wear, report, stop, clear, or a briefing
+  at a noticeboard headed with the topic) and who else is there. The cleaner walks
+  up, does it, and the warning turns into a tick; then, while the line goes on,
+  they turn to camera and explain with natural hand gestures instead of freezing.
 - Walking: planted feet don't slide, the knee bends as the leg swings through, the
   body rises and falls with each step and the arms swing against the legs.
 - Every cable on screen runs to a wall socket (or, when the job says to unplug,

@@ -209,9 +209,9 @@ const BACKGROUNDS = {
   corridor(g) {
     wallAndFloor(g, "#e7ebef", "#8593a1", "#9ba8b4");
     for (const x of [150, 1480]) paint(g, "rgba(190,225,240,0.95)", () => g.roundRect(x, 420, 280, WALL - 420, 6), 4);
-    paint(g, "#d73a32", () => g.roundRect(905, 600, 70, 70, 10), 3); // call point
+    paint(g, "#d73a32", () => g.roundRect(455, 640, 70, 70, 10), 3); // call point
     g.fillStyle = "#fff";
-    g.fillRect(920, 615, 40, 40);
+    g.fillRect(470, 655, 40, 40);
     paint(g, "#1e9b4f", () => g.roundRect(1470, 300, 300, 100, 12), 3); // fire exit sign
     g.fillStyle = "#fff";
     g.font = "800 46px 'Segoe UI', Arial, sans-serif";

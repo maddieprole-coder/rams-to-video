@@ -12,6 +12,8 @@
 // planScene(text, seed) -> a plan (plain data); drawPlan(ctx, t, plan, v, kit)
 // draws it at t seconds. kit carries the drawing helpers from scenes.js.
 
+import { paint } from "./rig.js";
+
 const has = (re, text) => re.test(text);
 
 const SETTINGS = [
@@ -27,6 +29,7 @@ const SETTINGS = [
 // Equipment named in a sentence, in order of how good it is to show.
 const KINDS = [
   ["ladder", /\b(ladders?|step ?ladders?|kick ?steps?|steps)\b/i],
+  ["extinguisher", /\b(fire|extinguishers?|flammable|combustible|smoke|burns?|ignition)\b/i],
   ["vacuum", /\b(vacuums?|hoovers?|machines?|equipment|scrubbers?|buffers?|polishers?|appliances?|electrical|cables?|leads?|plugs?|sockets?|extension)\b/i],
   ["sign", /\b(wet floor signs?|warning signs?|signs?|signage)\b/i],
   ["cones", /\b(cones?|barriers?|cordon\w*|exclusion zones?|restrict\w* access)\b/i],
@@ -41,6 +44,7 @@ const KINDS = [
 
 const ACTIONS = [
   ["wear", /\b(wear\w*|put on|PPE|gloves?|goggles|footwear|boots|masks?|ear (protection|defenders))\b/i],
+  ["brief", /\b(train\w*|induction|toolbox talks?|instruct\w*|competen\w*|awareness|brief\w*|understand\w*|aware of)\b/i],
   ["report", /\b(report\w*|tell|inform\w*|notify\w*|record\w*|log\w*|escalat\w*|supervisor|manager)\b/i],
   ["stop", /\b(do not|don't|never|must not|avoid|prohibit\w*|not permitted|stop|unsafe|out of use|withdraw\w*|faulty|defective)\b/i],
   ["check", /\b(check\w*|inspect\w*|examin\w*|look (for|at|over)|test\w*|monitor\w*|assess\w*|visual\w*|condition)\b/i],
@@ -56,6 +60,17 @@ const OTHERS = [
   ["public", /\b(public|visitors?|staff|occupants|others|people|building users|clients?|customers?)\b/i],
 ];
 
+const TOPICS = [
+  ["FIRE SAFETY", /\b(fire|flammable|combustible|smoke|burns?|evacuat\w*)\b/i],
+  ["MANUAL HANDLING", /\b(manual handling|lift\w*|carry\w*|strain\w*|musculoskeletal)\b/i],
+  ["COSHH", /\b(COSHH|chemicals?|substances?|products?)\b/i],
+  ["ELECTRICAL SAFETY", /\b(electr\w*|PAT|RCD|cables?|plugs?)\b/i],
+  ["SLIPS & TRIPS", /\b(slip\w*|trip\w*|wet floors?|falls?)\b/i],
+  ["WORKING AT HEIGHT", /\b(height|ladders?|MEWP|platforms?)\b/i],
+  ["PPE", /\b(PPE|gloves?|goggles|protective)\b/i],
+  ["NOISE", /\b(noise|vibration|hearing)\b/i],
+];
+
 const first = (table, text) => (table.find(([, re]) => has(re, text)) || [null])[0];
 
 /** Read a sentence into a plan for a scene. */
@@ -65,6 +80,7 @@ export function planScene(text, seed = 0) {
   let main = kinds[0] || ["box", "vacuum", "bin", "sign", "spray"][seed % 5];
   // make the action and the equipment agree
   if (action === "wear") main = "ppe";
+  if (action === "brief") main = "board";
   if (action === "place" && !["sign", "cones", "firstaid", "box", "ladder"].includes(main)) main = kinds.includes("cones") ? "cones" : "sign";
   if (action === "carry" && !["box", "bin", "trolley", "vacuum", "ladder", "firstaid"].includes(main)) main = "box";
   if (action === "clean" && !["mop", "vacuum", "spray"].includes(main)) main = kinds.includes("mop") ? "mop" : "spray";
@@ -80,12 +96,31 @@ export function planScene(text, seed = 0) {
     other: first(OTHERS, text),
     from: seed % 2 ? 1 : -1, // which side the cleaner walks in from
     wet: has(/\b(wet|spill\w*|slip\w*)\b/i, text),
+    topic: first(TOPICS, text) || "SAFETY BRIEFING",
   };
 }
 
 /** Draw a plan at t seconds. */
 export function drawPlan(ctx, t, plan, v, kit) {
-  const { person, walkAt, P, key, span, lerp, F, NITRILE, BOSS, OFFICE, cleanersTrolley } = kit;
+  const { walkAt, P, key, span, lerp, F, NITRILE, BOSS, cleanersTrolley } = kit;
+  // Once the job is done, the cleaner doesn't freeze: they turn to camera and
+  // explain, with beat gestures from a free hand, while the line goes on.
+  let explainAfter = Infinity;
+  // an open hand out in front at chest height, rising and turning on the beats of speech
+  const gesture = (px, sd) => [px + sd * (95 + 25 * Math.sin(t * 1.7)), 905 - 55 * Math.max(0, Math.sin(t * 2.3 + 0.5)) - 15 * Math.sin(t * 3.1)];
+  const person = (c, o) => {
+    if (t > explainAfter && o.look === v.look) {
+      const ease = Math.min(1, (t - explainAfter) / 0.5);
+      o = { ...o, talk: true, mood: "smile", walk: null, crouch: 0, lookAt: null, face: (o.face || 0) * (1 - ease) };
+      // whatever is held drops to that side; the other hand does the talking
+      const R = o.handR;
+      const L = o.handL;
+      if (R && !L) (o.handR = [o.x + 82, 1005]), (o.handL = gesture(o.x, -1));
+      else if (L && !R) (o.handL = [o.x - 82, 1005]), (o.handR = gesture(o.x, 1));
+      else if (!L && !R) o.handR = gesture(o.x, 1);
+    }
+    return kit.person(c, o);
+  };
   const side = plan.from; // -1: walks in from the left, 1: from the right
   const mx = side < 0 ? 1180 : 740; // the equipment
   const extraX = side < 0 ? 1600 : 320;
@@ -119,6 +154,7 @@ export function drawPlan(ctx, t, plan, v, kit) {
       const gr = u + walkDur > 2.2;
       const gog = u + walkDur > 3.4;
       const tt = t;
+      explainAfter = 5.4;
       const hands =
         tt < 1.0 ? { handL: [900, 1010], handR: [1010, 1000] } :
         tt < 2.2 ? { handL: [905, 1000], handR: [key(tt, [[1.0, 1000], [1.6, 940], [2.2, 1000]]), 990] } :
@@ -131,6 +167,7 @@ export function drawPlan(ctx, t, plan, v, kit) {
 
     case "place": {
       // carry it in, set it down where people will see it
+      explainAfter = walkDur + 2.6;
       const down = span(u, 0.3, 0.9);
       const set = u > 0.9;
       if (set) equipment(ctx, plan.main, mx, 1);
@@ -151,23 +188,71 @@ export function drawPlan(ctx, t, plan, v, kit) {
     }
 
     case "carry": {
-      // carry it close to the body, both hands, across to the trolley
-      cleanersTrolley(ctx, side < 0 ? 1580 : 340, 0.5);
-      const cx = startX - side * Math.min(walkAt(t, { x0: 0, speed: 150 }).x, Math.abs(startX - (side < 0 ? 1300 : 620)));
-      const moving = Math.abs(cx - (side < 0 ? 1300 : 620)) > 2;
-      const by = 1070;
+      // carry it close to the body, both hands, to the trolley; put it on, then push it away
+      const tx = side < 0 ? 1520 : 400; // the trolley
+      const standX = tx + side * 250;
+      P.trolley(ctx, tx, F);
+      const cw = walkAt(t, { x0: 0, speed: 150 });
+      const dist = Math.abs(startX - standX);
+      const cx = startX - side * Math.min(cw.x, dist);
+      const arrive = dist / 150;
+      const v2 = t - arrive; // time since reaching the trolley
+      const moving = v2 < 0;
+      const lower = span(v2, 0.1, 0.8);
+      const onTrolley = v2 > 0.8;
+      const bx = moving ? cx : lerp(cx, tx, lower);
+      const by = moving ? 1070 : lerp(1070, F - 34, lower);
+      if (onTrolley) P.cardboardBox(ctx, tx, F - 34, 180 * 0.9, 140 * 0.9);
+      explainAfter = arrive + 1.6;
       person(ctx, {
         ...base,
         x: cx,
-        walk: moving ? walkAt(t, { x0: 0, speed: 150 }).walk : null,
-        face: moving ? -side * 0.5 : 0,
+        walk: moving ? cw.walk : null,
+        face: moving ? -side * 0.5 : -side * 0.3,
+        crouch: span(v2, 0.1, 0.6) * 0.5 * (1 - span(v2, 0.9, 1.3)),
         mood: "smile",
-        handL: [cx - 84, by - 60],
-        handR: [cx + 84, by - 60],
+        handL: onTrolley ? null : [bx - 84, by - 60],
+        handR: onTrolley ? null : [bx + 84, by - 60],
         grip: [true, true],
-        hold: (c) => equipment(c, plan.main === "box" ? "box" : plan.main, cx, 0.9, false, by),
+        hold: (c) => !onTrolley && P.cardboardBox(c, bx, by, 180 * 0.9, 140 * 0.9),
       });
-      P.tick(ctx, side < 0 ? 1580 : 340, 560, P.pop(t, 5.2));
+      P.tick(ctx, tx, 640, P.pop(v2, 1.0));
+      return;
+    }
+
+    case "brief": {
+      // a supervisor talks the team through it at the noticeboard
+      const bdX = side < 0 ? 760 : 1160;
+      board(ctx, bdX, plan.topic, Math.min(3, Math.floor(Math.max(0, t - 1) / 1.2)));
+      const sx = bdX - side * 300;
+      const cx2 = sx - side * 320;
+      const turn = Math.floor(t / 2.6) % 3; // supervisor, supervisor, cleaner
+      person(ctx, {
+        x: sx,
+        y: F,
+        look: BOSS,
+        t: t + 0.5,
+        tabard: false,
+        talk: turn !== 2,
+        lookAt: turn === 1 ? [bdX, 700] : [cx2, 720],
+        [side < 0 ? "handL" : "handR"]: turn === 1 ? [bdX + side * 120, 760 + 30 * Math.sin(t * 2)] : null,
+        [side < 0 ? "handR" : "handL"]: [sx - side * 60, 990],
+        hold: (c, h) => P.clipboard(c, h[side < 0 ? "R" : "L"][0], h[side < 0 ? "R" : "L"][1] - 50, 2, side * 0.12, 0.9),
+      });
+      person(ctx, {
+        x: cx2,
+        y: F + 20,
+        look: v.look,
+        t,
+        talk: turn === 2,
+        mood: "smile",
+        tilt: turn !== 2 ? 0.05 * Math.sin(t * 3.2) : 0, // nodding along
+        lookAt: turn === 1 ? [bdX, 700] : [sx, 720],
+        thumbsUp: t > 6 && t < 7.4 ? (side < 0 ? "L" : "R") : null,
+        [side < 0 ? "handL" : "handR"]: t > 6 && t < 7.4 ? [cx2 + side * 30, 880] : turn === 2 ? gesture(cx2, side) : null,
+      });
+      P.tick(ctx, bdX + side * 230, 520, P.pop(t, 4.6));
+      if (plan.other === "colleague") person(ctx, { x: cx2 - side * 230, y: F + 40, look: v.look2, t: t + 1, lookAt: [sx, 720], mood: "smile" });
       return;
     }
 
@@ -219,6 +304,7 @@ export function drawPlan(ctx, t, plan, v, kit) {
     }
 
     case "clear": {
+      explainAfter = walkDur + 4.2;
       // it's in the way: squat, lift, and put it by the wall out of the walkway
       const lift = span(u, 0.5, 1.0);
       const moveTo = mx + side * 520;
@@ -281,6 +367,7 @@ export function drawPlan(ctx, t, plan, v, kit) {
     }
 
     case "stop": {
+      explainAfter = walkDur + 4.0;
       // about to use it, notices the fault or the rule: hands off, and it's taken out of use
       equipment(ctx, plan.main, mx, 1);
       const reach = span(u, 0.1, 0.7) * (1 - span(u, 0.9, 1.3));
@@ -300,6 +387,7 @@ export function drawPlan(ctx, t, plan, v, kit) {
     }
 
     default: {
+      explainAfter = walkDur + 3.6;
       // check: walk up, crouch for a close look, touch and test it, tick it off
       equipment(ctx, plan.main, mx, 1);
       const crouch = span(u, 0, 0.5) * (1 - span(u, 2.2, 2.7)) * (["sign", "cones", "box", "bin", "firstaid", "sharps", "mop"].includes(plan.main) ? 0.7 : 0.25);
@@ -370,6 +458,10 @@ export function drawPlan(ctx, t, plan, v, kit) {
         P.trolley(c, ex, y);
         break;
       case "ppe":
+      case "board":
+        break;
+      case "extinguisher":
+        extinguisher(c, ex, y, s);
         break;
       default:
         P.cardboardBox(c, ex, y + 6, 180 * s, 140 * s);
@@ -385,4 +477,65 @@ function passer(ctx, u, kit, side) {
   const x = side < 0 ? -200 + w.x : 2120 - w.x;
   kit.person(ctx, { x, y: F + 70, s: 1.04, look: OFFICE, t: u, walk: w.walk, walkDir: -side, face: -side * 0.6, tabard: false, mood: "smile" });
   void person;
+}
+
+/** A red fire extinguisher on its wall bracket, standing on the floor at (x, y). */
+function extinguisher(ctx, x, y, s = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  paint(ctx, "#5d6673", () => ctx.roundRect(-70, -40, 140, 40, 8), 3); // floor stand
+  paint(ctx, "#d6332f", () => ctx.roundRect(-46, -300, 92, 262, 40));
+  ctx.fillStyle = "rgba(20,30,60,0.13)";
+  ctx.fillRect(14, -290, 24, 244);
+  paint(ctx, "#f4f4f2", () => ctx.roundRect(-34, -220, 68, 90, 8), 2); // label
+  ctx.fillStyle = "#2b2f3a";
+  for (let i = 0; i < 4; i++) ctx.fillRect(-24, -206 + i * 18, 48 - (i % 2) * 14, 6);
+  paint(ctx, "#2b2f3a", () => ctx.roundRect(-18, -336, 36, 40, 8), 3); // valve
+  paint(ctx, "#2b2f3a", () => ctx.roundRect(-40, -344, 70, 14, 6), 2); // handle
+  ctx.strokeStyle = "#2b2f3a";
+  ctx.lineWidth = 9;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(18, -320);
+  ctx.quadraticCurveTo(80, -300, 62, -180);
+  ctx.stroke();
+  paint(ctx, "#2f9e57", () => ctx.roundRect(-14, -262, 28, 24, 4), 2); // service tag
+  ctx.restore();
+}
+
+/** A noticeboard on the wall with a heading and lines that tick off one by one. */
+function board(ctx, x, title, ticks) {
+  paint(ctx, "#b0875a", () => ctx.roundRect(x - 230, 520, 460, 330, 12), 4);
+  paint(ctx, "#ffffff", () => ctx.roundRect(x - 210, 540, 420, 290, 6), 2);
+  paint(ctx, "#1f7a4d", () => ctx.roundRect(x - 210, 540, 420, 60, 6), 0);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 32px 'Segoe UI', Roboto, Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(title, x, 571, 400);
+  for (let i = 0; i < 4; i++) {
+    const ly = 640 + i * 46;
+    ctx.fillStyle = "#c9d3da";
+    ctx.fillRect(x - 130, ly - 5, 290 - (i % 2) * 60, 12);
+    if (i < ticks) {
+      ctx.fillStyle = "#2f9e57";
+      ctx.beginPath();
+      ctx.arc(x - 165, ly, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x - 172, ly);
+      ctx.lineTo(x - 166, ly + 6);
+      ctx.lineTo(x - 157, ly - 6);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = "#9aa4ae";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x - 165, ly, 12, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
 }
