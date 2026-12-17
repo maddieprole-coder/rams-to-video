@@ -508,7 +508,7 @@ export function drawPlan(ctx, t, plan, v, kit) {
         hold: (c, h) => {
           if (u < 2.3) return;
           const toEar = span(u, 3.0, 3.5);
-          P.phone(c, h.R[0] + 6, h.R[1] - 22 + toEar * 4, -0.25 * (1 - toEar) - 0.35 * toEar);
+          P.phone(c, h.R[0] + 6, h.R[1] - 22 + toEar * 4, 0.1 * (1 - toEar) + 0.35 * toEar);
         },
       });
       P.hazardBadge(ctx, mx, badgeY, P.pop(t, 0.8) * (1 - span(u, 3.0, 3.3)));

@@ -823,7 +823,7 @@ const SCENES = {
         },
         hold: (c, h) => {
           if (t < 0.7) return;
-          const ang = -0.25 * (1 - toEar) - 0.35 * toEar;
+          const ang = 0.1 * (1 - toEar) + 0.35 * toEar;
           P.phone(c, h.R[0] + 6, h.R[1] - 22 + toEar * 4, ang);
         },
       });
@@ -1300,7 +1300,7 @@ const SCENES = {
         },
         hold: (c, h) => {
           if (t < 1.7) return;
-          P.phone(c, h.R[0] + 6, h.R[1] - 22 + toEar * 4, -0.25 * (1 - toEar) - 0.35 * toEar);
+          P.phone(c, h.R[0] + 6, h.R[1] - 22 + toEar * 4, 0.1 * (1 - toEar) + 0.35 * toEar);
         },
       });
       P.hazardBadge(ctx, 450, 820, P.pop(t, 0.3));

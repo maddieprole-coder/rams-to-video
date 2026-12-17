@@ -1045,19 +1045,18 @@ export function trolley(ctx, x, y, handleRight = false) {
 
 /** Mobile phone, held at (x, y). */
 export function phone(ctx, x, y, ang = 0) {
+  // Seen from behind: the screen faces the person holding it, so the viewer
+  // sees the case and the camera bump, as when someone reads or takes a call.
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);
-  paint(ctx, "#2b2f3a", () => ctx.roundRect(-16, -32, 32, 64, 7), 2.6);
-  ctx.fillStyle = "#7fc3f0";
-  ctx.fillRect(-12, -25, 24, 46);
-  ctx.fillStyle = "rgba(255,255,255,0.28)";
-  ctx.beginPath();
-  ctx.moveTo(-12, -25);
-  ctx.lineTo(4, -25);
-  ctx.lineTo(-12, 4);
-  ctx.closePath();
-  ctx.fill();
+  paint(ctx, "#2b2f3a", () => ctx.roundRect(-15, -32, 30, 64, 8), 2.6);
+  ctx.fillStyle = "rgba(255,255,255,0.10)";
+  ctx.beginPath(); ctx.roundRect(-11, -28, 8, 56, 4); ctx.fill();
+  paint(ctx, "#3d4352", () => ctx.roundRect(-11, -28, 14, 18, 4), 1.6);
+  ctx.fillStyle = "#11141a";
+  for (const [cx, cy] of [[-4, -23], [-4, -15]]) { ctx.beginPath(); ctx.arc(cx, cy, 3.2, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = "#e8e2c0"; ctx.beginPath(); ctx.arc(0, -19, 1.4, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
