@@ -9,7 +9,7 @@
 // scene has run long, a scene is generated from what the sentence says
 // (compose.js). An animated title card opens the video,
 // captions show what is being said, and a thin bar shows how far through it is.
-import { pickScenes, drawScene, sceneVariant, generatedVariant } from "./scenes.js";
+import { pickScene, pickScenes, drawScene, sceneVariant, generatedVariant } from "./scenes.js";
 
 const BRAND = "#1f7a4d";
 const FONT = "'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
@@ -59,6 +59,9 @@ export function captionTimes(clips, starts, lead, sampleRate) {
 }
 
 /** Make the animated scene. Returns {look, draw} like the plain one. */
+// How story.js opens each hazard.
+const HAZARD_LEAD = /^(The biggest risk on this job is|Next up is|Then there's|Keep an eye on|You also need to watch for|And finally, watch out for)\b/;
+
 export function animatedScene({ W, H, total, fadeIn, fadeOut, captions, title, subtitle }) {
   // Lay out every caption once.
   const measure = new OffscreenCanvas(1, 1).getContext("2d");
@@ -97,15 +100,22 @@ export function animatedScene({ W, H, total, fadeIn, fadeOut, captions, title, s
   let segments = [];
   captions.forEach((c) => {
     const last = segments.at(-1);
-    const cands = pickScenes(c.text);
+    let cands = pickScenes(c.text);
+    // on a MEWP job, "falls from height" is about the platform, not a ladder
+    if (/\b(MEWP|scissor lift|cherry picker|boom lift)/i.test(title || "")) cands = cands.map((n) => (n === "ladder" ? "mewp" : n)).filter((n, k, a) => a.indexOf(n) === k);
     const long = last && c.to - last.from > MAX_SCENE;
+    // A line that opens a hazard ("Next up is noise and vibration.") starts a
+    // scene; the lines that explain it stay on that scene, whatever else they
+    // mention, until the next hazard or until it has run long.
+    const opens = HAZARD_LEAD.test(c.text);
+    const explains = last && last.lead && !opens && !long;
     // same topic: keep going; nothing to show: keep going unless it has run long
-    if (last && (cands[0] === last.cands[0] || (cands.length === 0 && !long))) {
+    if (last && !(opens && cands.length) && (explains || cands[0] === last.cands[0] || (cands.length === 0 && !long))) {
       last.to = c.to;
       last.text += " " + c.text;
       return;
     }
-    segments.push({ from: c.from, to: c.to, cands: last || cands.length ? cands : ["briefing"], text: c.text });
+    segments.push({ from: c.from, to: c.to, cands: last || cands.length ? cands : ["briefing"], text: c.text, lead: opens && cands.length > 0 });
   });
   if (!segments.length) segments.push({ from: 0, to: total, cands: ["briefing"], text: "" });
   // 2. Fold scenes too short to take in into the one before.
@@ -119,12 +129,22 @@ export function animatedScene({ W, H, total, fadeIn, fadeOut, captions, title, s
   // 3. Cast each segment, never showing a scene twice: its best scene, or its
   //    second best when that is a close match, or else one generated from
   //    what is being said.
+  const topic = pickScene(title || "");
+  const repeats = {};
+  const cast_ = [];
   segments = merged.map((g) => {
-    const fresh = g.cands.slice(0, 2).find((n) => !used.has(n));
+    // The job's own scene (the MEWP on a MEWP job) may come back, with
+    // another cleaner and further into its action, so it never plays the same.
+    const prev = merged.indexOf(g) > 0 ? cast_[cast_.length - 1] : null;
+    const again = (n) => n === topic && prev !== n;
+    const fresh = g.cands.slice(0, 2).find((n) => !used.has(n) || again(n));
     if (fresh) {
+      const k = (repeats[fresh] = (repeats[fresh] ?? -1) + 1);
       used.add(fresh);
-      return { ...g, name: fresh, variant: sceneVariant(seed, g.text) };
+      cast_.push(fresh);
+      return { ...g, name: fresh, offset: k * 2.7, variant: sceneVariant(seed + 13 * k, g.text) };
     }
+    cast_.push("gen");
     return { ...g, name: "gen", variant: generated(g.text) };
   });
   // Back to back: each scene runs from where the last one ended; the first from the start.
@@ -142,7 +162,7 @@ export function animatedScene({ W, H, total, fadeIn, fadeOut, captions, title, s
       let k = segments.findIndex((g) => t < g.to);
       if (k < 0) k = segments.length - 1;
       const seg = segments[k];
-      drawScene(ctx, seg.name, t - seg.from, seg.variant);
+      drawScene(ctx, seg.name, t - seg.from + (seg.offset || 0), seg.variant);
 
       // Title card at the start.
       const tIn = 0.35;

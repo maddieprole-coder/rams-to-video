@@ -29,7 +29,8 @@ const RULES = [
   ["noise", /\b(noise|noisy|vibration|hearing|ear (protection|defenders)|loud)\b/i],
   ["hazwaste", /\b(hazardous waste|clinical|contaminated|segregat\w*|biohazard|bodily fluids?|sanitary)\b/i],
   ["training", /\b(train\w*|induction|toolbox talks?|competent|qualified|awareness|instruct\w*)\b/i],
-  ["buildup", /\b(flammable|combustible|build-?up|accumulat\w*|ignition|heaters?|heating)\b/i],
+  ["heater", /\b(heaters?|heating (appliances?|equipment)|radiators?|portable warmers?|convectors?)\b/i],
+  ["buildup", /\b(flammable|combustible|build-?up|accumulat\w*|ignition|heating)\b/i],
   ["evacuate", /\b(evacuat\w*|alarms?|assembly point|fire exits?|exit routes?|escape routes?|fire)\b/i],
   ["phone", /\b(999|ambulance|emergenc\w*|first aid|call (for|the))\b/i],
   ["ppe", /\b(gloves?|goggles|ppe|footwear|boots|masks?|eye protection|protective|aprons?|hard ?hats?)\b/i],
@@ -62,6 +63,8 @@ function match(text) {
  */
 export function pickScene(text) {
   if (/^This video\b/i.test(text)) return null;
+  // "Before you start, put on your gloves, hard hat, lanyard and harness" is about PPE
+  if (/^(before you start, )?put on your\b/i.test(text)) return "ppe";
   const colon = text.indexOf(":");
   if (colon > 0 && colon < 70) {
     const hit = match(text.slice(0, colon));
@@ -583,13 +586,10 @@ const SCENES = {
         lookAt: [760, 720],
         talk: turn === 0,
         tilt: nod,
-        handL: [1090, 975],
-        handAng: { L: P.CLIP_ANG.L },
-        handBehind: "L",
-        handR: [1230 + 10 * Math.sin(t * 2.2) * (turn === 0), 1000 - 30 * (turn === 0) * Math.max(0, Math.sin(t * 2.2))],
-        grip: [true, false],
-        fingers: { L: "grip", R: turn === 0 ? "point" : "open" },
-        hold: (c, h) => P.heldClipboard(c, h, "L", 2),
+        // explains with open hands while talking, listens with them at rest
+        handL: turn === 0 ? [1075 - 25 * Math.max(0, Math.sin(t * 2.2)), 950 - 50 * Math.max(0, Math.sin(t * 2.2))] : null,
+        handR: turn === 0 ? [1240, 990 - 25 * Math.max(0, Math.sin(t * 2.2 + 1.4))] : null,
+        fingers: "open",
       });
     },
   },
@@ -1276,24 +1276,31 @@ const SCENES = {
         handR: !pointing ? [1010, 960 - 30 * Math.max(0, Math.sin(t * 4))] : null,
         fingers: pointing ? { L: "point", R: "open" } : "open",
       });
-      const write = Math.sin(t * 8) * 8;
+      // the supervisor listens, nods, then phones it through to be fixed
+      const toChest = span(t, 1.6, 2.1);
+      const toEar = span(t, 2.9, 3.4);
+      const mixP = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+      const tap = t > 2.2 && t < 2.8 ? Math.max(0, Math.sin((t - 2.2) * TAU * 3)) * 6 : 0;
       person(ctx, {
         x: 1350,
         y: F,
         look: BOSS,
         t: t + 0.4,
         tabard: false,
-        lookAt: [1330, 930],
-        tilt: 0.04 * Math.sin(t * 2.6),
-        handL: [1290, 975],
-        handR: [1350 + write, 950 + write * 0.4],
-        handAng: { L: P.CLIP_ANG.L },
-        handBehind: "L",
-        grip: true,
-        fingers: "grip",
+        lookAt: t < 1.6 ? [930, 720] : t < 2.9 ? [1390, 1000] : [450, 400],
+        tilt: t < 1.6 ? 0.05 * Math.sin(t * 5) : -0.08 * toEar,
+        talk: t > 3.5,
+        grip: [false, true],
+        fingers: { L: "open", R: t > 1.6 ? "grip" : "open" },
+        handR: t < 1.6 ? null : (A) => {
+          const pocket = [A.hipR[0] + 4, A.hipR[1] - 6];
+          const front = [A.chest[0] + 50, A.chest[1] + 75 + tap];
+          const ear = [A.earR[0] + 6, A.earR[1] + 14];
+          return toEar > 0 ? mixP(front, ear, toEar) : mixP(pocket, front, toChest);
+        },
         hold: (c, h) => {
-          P.heldClipboard(c, h, "L", Math.min(3, Math.floor(t / 1.5)));
-          P.pen(c, h.R[0] - 6, h.R[1] - 2);
+          if (t < 1.7) return;
+          P.phone(c, h.R[0] + 6, h.R[1] - 22 + toEar * 4, -0.25 * (1 - toEar) - 0.35 * toEar);
         },
       });
       P.hazardBadge(ctx, 450, 820, P.pop(t, 0.3));
@@ -1596,6 +1603,56 @@ const SCENES = {
     },
   },
 
+  // Something that burns is left against a heater: the cleaner moves it well
+  // clear, then switches the heater off at its dial.
+  heater: {
+    bg: "office",
+    draw(ctx, t, v) {
+      const HX = 900;
+      const BX0 = 1150;
+      const BX1 = 1580;
+      const on = 1 - span(t, 6.2, 6.6);
+      P.mainsLead(ctx, 600, 1000, [[760, F - 6]], [HX - 120, F - 40], { floorY: F - 6 });
+      P.heater(ctx, HX, F, on, t);
+      // where the cleaner is
+      let x = 1440;
+      let walking = null;
+      let face;
+      if (t > 0.8 && t < 1.8) (x = lerp(1440, BX0, span(t, 0.8, 1.8))), (walking = (t - 0.8) * 1.3), (face = -0.55);
+      else if (t >= 1.8 && t < 2.8) x = BX0;
+      else if (t >= 2.8 && t < 4.2) (x = lerp(BX0, BX1, span(t, 2.8, 4.2))), (walking = (t - 2.8) * 1.3), (face = 0.55);
+      else if (t >= 4.2 && t < 4.9) x = BX1;
+      else if (t >= 4.9 && t < 6.0) (x = lerp(BX1, 1110, span(t, 4.9, 6.0))), (walking = (t - 4.9) * 1.3), (face = -0.55);
+      else if (t >= 6.0) x = 1110;
+      const carrying = t > 2.25 && t < 4.6;
+      const by = t < 2.8 ? lerp(F + 10, CARRY_Y, span(t, 2.25, 2.8)) : t < 4.2 ? CARRY_Y : lerp(CARRY_Y, F + 10, span(t, 4.2, 4.6));
+      const bx = carrying ? x : t < 2.3 ? BX0 : BX1;
+      const crouch = span(t, 1.8, 2.2) * (1 - span(t, 2.35, 2.8)) + span(t, 4.2, 4.5) * (1 - span(t, 4.6, 4.9)) * 0.6 + span(t, 5.9, 6.2) * (1 - span(t, 6.8, 7.2)) * 0.45;
+      const dial = [HX + 92, F - 96];
+      const reachDial = t > 5.9 && t < 6.9;
+      person(ctx, {
+        x,
+        y: F,
+        look: v.look,
+        t,
+        walk: walking,
+        walkDir: face > 0 ? 1 : -1,
+        face,
+        crouch,
+        lookAt: t < 2.6 ? [BX0, F - 80] : t < 4.6 ? [BX1, F - 80] : dial,
+        handL: reachDial ? dial : t > 1.9 && t <= 2.25 ? boxGrip(BX0, F + 10, 190, 140).handL : null,
+        handR: t > 1.9 && t <= 2.25 ? boxGrip(BX0, F + 10, 190, 140).handR : null,
+        fingers: reachDial ? { L: "grip", R: "open" } : "open",
+        ...(carrying ? boxGrip(bx, by, 190, 140) : {}),
+        hold: (c) => carrying && P.cardboardBox(c, bx, by, 190, 140),
+      });
+      if (!carrying) P.cardboardBox(ctx, bx, F + 10, 190, 140);
+      P.hazardBadge(ctx, (HX + BX0) / 2 + 30, F - 330, P.pop(t, 0.3) * (1 - span(t, 2.2, 2.5)));
+      P.tick(ctx, BX1 + 170, F - 300, P.pop(t, 4.6));
+      P.tick(ctx, HX, F - 330, P.pop(t, 6.6));
+    },
+  },
+
   injury: {
     bg: (v) => ({ burn: "kitchen", rash: "washroom", cut: "openoffice", sprain: "corridor", strain: "openoffice" })[v.injury || "strain"],
     draw(ctx, t, v) {
@@ -1614,6 +1671,8 @@ const SCENES = {
       const w = walkAt(t, { x0: 0, speed: 120 });
       const x = 420 + Math.min(w.x, 1000);
       const seen = (hx) => x - 140 > hx - 80;
+      const next = hazards.find((hx) => !seen(hx));
+      const pointAt = next != null && next - (x - 140) < 380;
       person(ctx, {
         x: x - 140,
         y: F + 60,
@@ -1623,15 +1682,14 @@ const SCENES = {
         walk: w.x < 1000 ? w.walk : null,
         face: 0.5,
         lookAt: [x + 60, F],
-        handL: [x - 210, 975],
-        handR: [x - 140, 955 + 6 * Math.sin(t * 8)],
-        handAng: { L: P.CLIP_ANG.L },
-        handBehind: "L",
-        grip: true,
-        fingers: "grip",
+        // the clipboard faces him: held up in the left hand, written on with the right
+        handL: [x - 185, 1050],
+        handR: pointAt ? [x - 10, 990] : [x - 140 + 6 * Math.sin(t * 9), 975],
+        grip: [true, !pointAt],
+        fingers: { L: "grip", R: pointAt ? "point" : "grip" },
         hold: (c, h) => {
-          P.heldClipboard(c, h, "L", hazards.filter(seen).length);
-          P.pen(c, h.R[0], h.R[1]);
+          if (!pointAt) P.pen(c, h.R[0] - 2, h.R[1] + 6);
+          P.clipboardBack(c, h.L[0] + 16, h.L[1] + 6, 1, 0.78);
         },
       });
       for (const hx of hazards) {
@@ -1696,34 +1754,32 @@ const SCENES = {
   thumbs: {
     bg: "office",
     draw(ctx, t, v) {
-      const signing = t < 2.2;
-      const w = Math.sin(t * 9) * 10;
+      const talking = t < 2.2;
+      const g = Math.max(0, Math.sin(t * 2.4));
       person(ctx, {
         x: 1180,
         y: F,
         look: BOSS,
         t: t + 0.6,
         tabard: false,
-        lookAt: signing ? [1000, 900] : [820, 720],
-        handL: [1060, 985],
-        handAng: { L: P.CLIP_ANG.R },
-        handBehind: "L",
-        grip: [true, false],
-        fingers: { L: "grip", R: "open" },
+        talk: talking,
+        lookAt: [820, 720],
+        handL: talking ? [1080 - 20 * g, 960 - 45 * g] : [1090, 830],
+        thumbsUp: talking ? null : "L",
+        fingers: talking ? "open" : { L: "thumbsUp", R: "open" },
         mood: "happy",
-        hold: (c, h) => P.heldClipboard(c, h, "L", signing ? 3 : 4, 0.95, -1),
       });
       person(ctx, {
         x: 820,
         y: F,
         look: v.look,
         t,
-        lookAt: signing ? [1040, 900] : [1500, 700],
-        mood: signing ? "smile" : "happy",
-        handR: signing ? [1020 + w, 900 + w * 0.3] : [900, 820],
-        thumbsUp: signing ? null : "R",
-        fingers: signing ? { R: "grip", L: "open" } : { R: "thumbsUp", L: "open" },
-        hold: (c, h) => signing && P.pen(c, h.R[0] - 4, h.R[1]),
+        lookAt: [1180, 720],
+        tilt: talking ? 0.05 * Math.sin(t * 4) : 0,
+        mood: talking ? "smile" : "happy",
+        handR: talking ? null : [900, 830],
+        thumbsUp: talking ? null : "R",
+        fingers: talking ? "open" : { R: "thumbsUp", L: "open" },
       });
       P.tick(ctx, 1560, 560, P.pop(t, 2.4));
     },

@@ -2,6 +2,7 @@
 import JSZip from "jszip";
 import { docxToSlides } from "./slides.js";
 import { writeScript, auditAssessment, fallbackLines, DEFAULT_CLOSING } from "./script.js";
+import { writeStory } from "./story.js";
 import { checkScripts } from "./check.js";
 import { DEFAULT_FIXES, parseFixes, parseWordList, prepareSpeech } from "./pronounce.js";
 import {
@@ -241,7 +242,9 @@ async function addFiles(fileList) {
 }
 
 function writeJobScript(job, s) {
-  const draft = writeScript(job.doc, Math.round((s.maxSeconds - 2) * 2.75), s.closing, MIN_WORDS);
+  // animated videos get a spoken briefing; document videos narrate each page
+  const write = s.animate ? writeStory : writeScript;
+  const draft = write(job.doc, Math.round((s.maxSeconds - 2) * 2.75), s.closing, MIN_WORDS);
   const check = checkScripts(draft, { closing: s.closing, fallback: fallbackLines(job.doc) });
   job.scripts = check.scripts;
   job.check = check;

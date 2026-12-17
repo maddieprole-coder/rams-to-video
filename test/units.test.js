@@ -41,7 +41,45 @@ test("scenes match cleaning-site sentences", () => {
     "There are five main things that could go wrong.": null,
     "Let's take them one at a time.": null,
     "Take care, and look out for each other.": null,
+    "Before you start, put on your gloves, hard hat, lanyard and harness, and safety footwear.": "ppe",
+    "Next up is the improper use of heating appliances.": "heater",
     "The assessment identifies five main risks.": null,
   };
   for (const [text, want] of Object.entries(cases)) assert.equal(pickScene(text), want, text);
+});
+
+test("animated script: hook, every hazard with its reason and what you do, then the sign-off", async () => {
+  const { writeStory } = await import("../src/story.js");
+  const doc = {
+    title: "RA-009 Desk cleaning",
+    onSlide: [["method"], ["risks"], ["declaration"]],
+    info: {
+      task: "Office desk cleaning",
+      risks: [
+        { hazard: "Faulty Electrical Equipment – Damaged wires can spark fires", controls: ["Perform regular PAT testing and maintenance", "Switch off equipment when not in use", "Report and replace damaged cables or plugs immediately"], nums: [2, 5, 10] },
+        { hazard: "Improper Use of Heating Appliances – Heaters can ignite nearby materials", controls: ["Keep heaters clear of flammable items (e.g. curtains, paper)", "Never leave heating equipment unattended"], nums: [3, 5, 15] },
+      ],
+      sections: {
+        harm: ["Burns/ Smoke inhalation"],
+        ppe: ["☒ Gloves", "☐ Hard hat"],
+        method: ["Equally, operative to check the area.", "DO NOT compress glass"],
+        emergency: ["In the event of an emergency, call 999."],
+      },
+    },
+  };
+  const closing = "By watching this video, you confirm that you have read and understood the contents of this risk assessment.";
+  const scripts = writeStory(doc, 240, closing);
+  assert.equal(scripts.length, 3);
+  assert.ok(scripts.every((s) => s.trim()), "every slide has something to say");
+  const all = scripts.join(" ");
+  assert.match(all, /^When it comes to office desk cleaning, one mistake could mean burns or smoke inhalation\./);
+  // biggest risk first, with why it happens and what you do
+  assert.ok(all.indexOf("The biggest risk on this job is the improper use of heating appliances.") < all.indexOf("faulty electrical equipment"));
+  assert.match(all, /Heaters can ignite nearby materials\./);
+  assert.match(all, /keep heaters clear of flammable items, like curtains and paper/);
+  assert.match(all, /put on your gloves\./);
+  assert.match(all, /Never compress glass\./);
+  assert.match(all, /call 999/);
+  assert.ok(!/\bEqually\b|\boperative\b/i.test(all), "no method-statement jargon");
+  assert.ok(all.endsWith(closing));
 });

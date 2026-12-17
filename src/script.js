@@ -412,3 +412,5 @@ function describeSlide(e, r = "") {
     b = [d, g[0]].filter(Boolean).join(" ");
   return [C || `This part of the document lists ${joinAnd(n.flat().slice(0, 4).map(midSentence))}.`, b !== C ? b : null];
 }
+
+export { speakToYou, stripBrackets, hazardName, midSentence, joinAnd, controlRank, bestHarmMatch, asSentence, lowerFirst, capitalise, riskScore };

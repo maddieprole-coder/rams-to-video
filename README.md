@@ -69,14 +69,28 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
   walk) is averaged over the 0.3 s around it, so moves ease in and out instead of
   snapping, and walking eases into standing.
 - Things are carried the way people carry them: the cleaner steps up to a box or
-  bin, squats, lifts it close in front with a hand on each side and sets it down,
-  so arms never reach through it. To load a trolley or a stack, they step in
+  bin, squats, lifts it to chest height with a hand wrapped round each bottom
+  corner and sets it down, so arms never reach through it. To load a trolley or a stack, they step in
   behind it, lower the box straight down and step back out.
 - Elbows bend in a smooth curve, and arms stay close to the body when the hands
   are near it (the forearm comes toward the viewer) instead of poking out.
-- The voiceover talks to the viewer: "There are five main things that could go
-  wrong. Let's take them one at a time." "First up is the biggest risk on this
-  job…" "Watch out for…" "The fix: …" "Before you start, put on your PPE…"
+- Animated videos get a spoken briefing written by `src/story.js`, not a reading
+  of the pages: a hook ("When it comes to fire prevention, one mistake could
+  mean…"), the PPE and the method steps that matter, then every hazard, biggest
+  first, with why it happens and the two or three things you do about it
+  ("Next up is the improper use of heating appliances. Heaters can ignite nearby
+  materials. To stop it, keep heaters clear of flammable items, like curtains
+  and paper."), then what to do if something goes wrong. Controls that are the
+  employer's job (installing, scheduling, training staff) are left out unless
+  they can be said as something you do. The document-slides style still
+  narrates each page with `src/script.js`.
+- The scene follows the hazard: the line that opens a hazard picks the scene,
+  and the lines explaining it stay on it. A heater line shows a cleaner moving a
+  box away from a glowing heater and switching it off; on a MEWP job, "falls
+  from height" shows the MEWP, not a ladder.
+- Supervisors talk with their hands, point things out, phone a fault through,
+  and give a thumbs-up. When one writes on a clipboard, it faces them, as a real
+  one would.
 - Hands move like real ones: at rest they hang loose from the wrist, side-on to
   the leg with the fingers folded together; they close round things and open
   again over a few frames instead of snapping; and on a quick move the fingers
@@ -125,7 +139,8 @@ inspection, combustible build-up, sign-off.
 | File | What it does |
 | --- | --- |
 | `src/slides.js` | Renders the .docx and cuts it into 4:3 slides |
-| `src/script.js` | Writes the voiceover from the assessment's structure; audits it |
+| `src/script.js` | Writes the page-by-page voiceover from the assessment's structure; audits it |
+| `src/story.js` | Writes the spoken briefing for animated videos |
 | `src/check.js` | Sense-checks each sentence before it is recorded |
 | `src/pronounce.js` | Pronunciation fixes, acronyms, digit-by-digit numbers |
 | `src/tts.js`, `src/tts.worker.js` | Voice worker pool, cache, download progress |

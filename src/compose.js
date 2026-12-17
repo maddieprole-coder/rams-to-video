@@ -312,15 +312,12 @@ export function drawPlan(ctx, t, plan, v, kit) {
         talk: turn !== 2,
         lookAt: pointing ? [bdX, 700] : [cx2, 720],
         [side < 0 ? "handL" : "handR"]: pointing ? [bdX + side * 120, 760 + 30 * Math.sin(t * 2)] : null,
-        [side < 0 ? "handR" : "handL"]: [sx - side * 70, 975],
-        handAng: { [side < 0 ? "R" : "L"]: P.CLIP_ANG[side < 0 ? "R" : "L"] },
-        handBehind: side < 0 ? "R" : "L",
+        // the other hand opens out as they explain
+        [side < 0 ? "handR" : "handL"]: turn === 0 ? [sx - side * 80, 960 - 40 * Math.max(0, Math.sin(t * 2.4))] : null,
         fingers:
           side < 0
-            ? { L: pointing ? "point" : "open", R: "grip" }
-            : { R: pointing ? "point" : "open", L: "grip" },
-        hold: (c, h) =>
-          P.heldClipboard(c, h, side < 0 ? "R" : "L", 2),
+            ? { L: pointing ? "point" : "open", R: "open" }
+            : { R: pointing ? "point" : "open", L: "open" },
       });
       const giveThumbs = t > 6 && t < 7.4;
       person(ctx, {
@@ -493,15 +490,25 @@ export function drawPlan(ctx, t, plan, v, kit) {
         face: bossWalking ? -side * 0.5 : undefined,
         lookAt: u > 1.6 ? [x, 720] : lookAtMain,
         talk: u > 4,
-        handL: [bossX - 70, 975],
-        handR: [bossX + 10, 985 - 20 * Math.max(0, Math.sin(u * 6)) * (u > 2.2)],
-        handAng: { L: P.CLIP_ANG.L },
-        handBehind: "L",
-        grip: true,
-        fingers: "grip",
+        // listens, then phones it through to be fixed
+        tilt: u > 1.6 && u < 2.2 ? 0.05 * Math.sin(u * 5) : -0.08 * span(u, 3.0, 3.5),
+        grip: [false, true],
+        fingers: { L: "open", R: u > 2.2 ? "grip" : "open" },
+        handR:
+          u < 2.2
+            ? null
+            : (A) => {
+                const toChest = span(u, 2.2, 2.6);
+                const toEar = span(u, 3.0, 3.5);
+                const mix = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+                const front = [A.chest[0] + 50, A.chest[1] + 75];
+                const ear = [A.earR[0] + 6, A.earR[1] + 14];
+                return toEar > 0 ? mix(front, ear, toEar) : mix([A.hipR[0] + 4, A.hipR[1] - 6], front, toChest);
+              },
         hold: (c, h) => {
-          P.heldClipboard(c, h, "L", u > 3 ? 2 : 1);
-          P.pen(c, h.R[0], h.R[1]);
+          if (u < 2.3) return;
+          const toEar = span(u, 3.0, 3.5);
+          P.phone(c, h.R[0] + 6, h.R[1] - 22 + toEar * 4, -0.25 * (1 - toEar) - 0.35 * toEar);
         },
       });
       P.hazardBadge(ctx, mx, badgeY, P.pop(t, 0.8) * (1 - span(u, 3.0, 3.3)));
@@ -560,16 +567,10 @@ export function drawPlan(ctx, t, plan, v, kit) {
         crouch,
         lookAt: u > 0 ? touch : null,
         [near]: checking ? touch : null,
-        [farH]: [x - side * 70, 975],
-        handAng: { [side > 0 ? "R" : "L"]: P.CLIP_ANG[side > 0 ? "R" : "L"] },
-        handBehind: side > 0 ? "R" : "L",
-        grip: side > 0 ? [false, true] : [true, false],
         fingers:
           side > 0
-            ? { L: checking ? "point" : "open", R: "grip" }
-            : { R: checking ? "point" : "open", L: "grip" },
-        hold: (c, h) =>
-          P.heldClipboard(c, h, side > 0 ? "R" : "L", u > 2.4 ? 2 : 1),
+            ? { L: checking ? "point" : "open", R: "open" }
+            : { R: checking ? "point" : "open", L: "open" },
       });
       P.hazardBadge(ctx, mx, badgeY, P.pop(t, 0.6) * (1 - span(u, 2.3, 2.6)));
       P.tick(ctx, mx, badgeY, P.pop(u, 2.5));

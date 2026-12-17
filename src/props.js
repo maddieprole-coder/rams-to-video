@@ -946,6 +946,67 @@ export function cardboardBox(ctx, x, y, w = 190, h = 140) {
 }
 
 /** Flat platform trolley (a mechanical aid). */
+/**
+ * A portable convector heater standing on the floor at (x, y): white case,
+ * dark grille with the element glowing when on (0..1), a thermostat dial and
+ * a power light, and warm air rising off the top. Its lead leaves the left
+ * side at (x - 120, y - 40).
+ */
+export function heater(ctx, x, y, on = 1, t = 0) {
+  // warm air rising
+  if (on > 0.02) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineWidth = 5;
+    for (let k = 0; k < 3; k++) {
+      const u = (t * 0.6 + k / 3) % 1;
+      ctx.strokeStyle = `rgba(255,140,60,${0.45 * on * Math.sin(Math.PI * u)})`;
+      const bx = x - 60 + k * 60;
+      ctx.beginPath();
+      for (let j = 0; j <= 12; j++) {
+        const yy = y - 190 - u * 120 - j * 7;
+        const xx = bx + Math.sin(j * 0.8 + t * 4 + k) * 9;
+        j ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // feet
+  paint(ctx, "#3a4250", () => ctx.roundRect(x - 104, y - 16, 44, 16, 6), 2.4);
+  paint(ctx, "#3a4250", () => ctx.roundRect(x + 60, y - 16, 44, 16, 6), 2.4);
+  // case
+  paint(ctx, "#eef1f4", () => ctx.roundRect(x - 120, y - 176, 240, 162, 20), 2.8);
+  ctx.fillStyle = "rgba(20,30,60,0.07)";
+  ctx.fillRect(x + 70, y - 170, 44, 150);
+  // top vents
+  ctx.fillStyle = "#9aa4ae";
+  for (let k = 0; k < 6; k++) ctx.fillRect(x - 96 + k * 26, y - 164, 16, 6);
+  // grille, with the element glowing through it
+  paint(ctx, "#2f3540", () => ctx.roundRect(x - 100, y - 124, 160, 86, 10), 2.4);
+  for (let k = 0; k < 6; k++) {
+    const gx = x - 88 + k * 26;
+    ctx.fillStyle = on > 0.02 ? `rgba(255,${120 + 40 * Math.sin(t * 6 + k)},40,${0.85 * on})` : "#454c58";
+    ctx.fillRect(gx, y - 114, 12, 66);
+  }
+  if (on > 0.02) {
+    const glow = ctx.createRadialGradient(x - 20, y - 80, 10, x - 20, y - 80, 140);
+    glow.addColorStop(0, `rgba(255,150,60,${0.28 * on})`);
+    glow.addColorStop(1, "rgba(255,150,60,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 170, y - 230, 300, 240);
+  }
+  // thermostat dial and power light
+  paint(ctx, "#d9dee4", () => ctx.arc(x + 92, y - 96, 18, 0, Math.PI * 2), 2.4);
+  ctx.strokeStyle = "#3a4250";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(x + 92, y - 96);
+  ctx.lineTo(x + 92 + 12 * Math.cos(-2.2 + 1.6 * on), y - 96 + 12 * Math.sin(-2.2 + 1.6 * on));
+  ctx.stroke();
+  paint(ctx, on > 0.5 ? "#e24a3b" : "#6d747e", () => ctx.arc(x + 92, y - 56, 7, 0, Math.PI * 2), 2);
+}
+
 export function trolley(ctx, x, y, handleRight = false) {
   // a flatbed platform trolley seen side-on: a steel-edged deck with a ribbed
   // rubber mat, a swivel castor in its fork at one end and a fixed wheel at the
@@ -1001,44 +1062,25 @@ export function phone(ctx, x, y, ang = 0) {
 }
 
 /** Clipboard held at (x, y) (its centre), with ticked lines appearing (ticks 0..n). */
-export function clipboard(ctx, x, y, ticks = 0, ang = 0, s = 1) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang);
-  ctx.scale(s, s);
-  paint(ctx, "#a9865c", () => ctx.roundRect(-55, -72, 110, 144, 8), 2.8);
-  paint(ctx, "#ffffff", () => ctx.roundRect(-46, -58, 92, 122, 4), 2);
-  paint(ctx, "#9aa4ae", () => ctx.roundRect(-22, -80, 44, 18, 5), 2.4);
-  paint(ctx, "#5d6673", () => ctx.roundRect(-10, -76, 20, 8, 3), 0);
-  for (let i = 0; i < 4; i++) {
-    ctx.fillStyle = "#c9d3da";
-    ctx.fillRect(-14, -40 + i * 26, 48, 6);
-    ctx.strokeStyle = "#7a8590";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-36, -45 + i * 26, 14, 14);
-    if (i < ticks) {
-      ctx.strokeStyle = "#2f9e57";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(-34, -38 + i * 26);
-      ctx.lineTo(-29, -33 + i * 26);
-      ctx.lineTo(-20, -46 + i * 26);
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
+
 
 /**
- * A clipboard held by one hand at its side edge, a little below the middle,
- * so the fingers wrap round onto the front and the board stays below the chin.
- * Pair it with person({ handAng: CLIP_ANG }) so the hand faces across the board.
- * side: "L" or "R", the hand that holds it.
+ * A clipboard held up to write on, seen from the front of the person: the
+ * board faces them, so the viewer sees its brown back, tilted, with the clip
+ * and the top edge of the paper showing. (x, y) is the middle of its bottom
+ * edge, where the holding hand goes; dir 1 leans it to the right.
  */
-export const CLIP_ANG = { L: 0.2, R: Math.PI - 0.2 };
-export function heldClipboard(ctx, hands, side, ticks = 0, s = 0.9, dir = side === "L" ? 1 : -1) {
-  const [hx, hy] = hands[side];
-  clipboard(ctx, hx + dir * 54 * s, hy - 14 * s, ticks, dir * 0.06, s);
+export function clipboardBack(ctx, x, y, dir = 1, s = 0.9) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(dir * 0.55);
+  ctx.scale(s * 0.62, s);
+  paint(ctx, "#f6f6f2", () => ctx.roundRect(-50, -140, 100, 10, 3), 2);
+  paint(ctx, "#9c7a52", () => ctx.roundRect(-55, -136, 110, 136, 8), 2.8);
+  ctx.fillStyle = "rgba(0,0,0,0.12)";
+  ctx.fillRect(-55 + 8, -128, 22, 120);
+  paint(ctx, "#9aa4ae", () => ctx.roundRect(-22, -146, 44, 16, 5), 2.4);
+  ctx.restore();
 }
 
 export function pen(ctx, x, y) {
