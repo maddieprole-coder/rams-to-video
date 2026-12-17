@@ -968,6 +968,13 @@ const SCENES = {
       const climb = Math.min(3, Math.floor(span(t, 0.2, 1.8) * 3.999));
       const feet = climb === 0 ? F : steps[climb - 1] + 4;
       const working = t > 1.9;
+      // a point on the ladder's side (stile, then handrail) at the climber's hip height
+      const railAt = (sd, feetY) => {
+        const yy = Math.max(F - 430 - 195, feetY - 245);
+        const top = F - 430 - 60;
+        const off = yy > top ? 103.5 - ((F - yy) / 490) * 47.7 : 56 + ((top - yy) / 140) * 40;
+        return [1020 + sd * off, yy];
+      };
       const wipe = [1090 + 50 * Math.sin(t * 3), 470 + 14 * Math.cos(t * 3)];
       paint(ctx, "#f4f6f8", () => ctx.roundRect(960, 370, 300, 40, 10), 3);
       ctx.fillStyle = "rgba(255,240,180,0.5)";
@@ -984,7 +991,7 @@ const SCENES = {
         face: 0.5,
         lean: 0.35,
         lookAt: [1020, 600],
-        handR: [stileX(950) - 6, 950],
+        handR: [stileX(950) + 2, 950], // wrapped round the upright
         grip: [false, true],
         fingers: { L: "open", R: "grip" },
       });
@@ -996,8 +1003,10 @@ const SCENES = {
         t,
         gloves: NITRILE,
         lookAt: working ? wipe : [1020, steps[2]],
-        handL: [970, F - 430 - 70],
-        handR: working ? wipe : [1070, F - 430 - 70],
+        // one hand always on the ladder: sliding up the side rail as she climbs,
+        // then holding the handrail at hip height while she works
+        handL: railAt(-1, feet),
+        handR: working ? wipe : railAt(1, feet),
         grip: true,
         fingers: "grip",
         hold: (c, h) => working && P.cloth(c, h.R[0], h.R[1] - 10, v.colour || "#2f6fd6"),

@@ -84,6 +84,11 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
 - Each hand is one drawn shape: a soft palm, four tapering fingers with rounded
   tips and fine creases between them, and a thumb, under a single outline. A grip
   shows the knuckles with the thumb wrapped over; a thumbs up is a fist on its side.
+- Props are drawn like the real kit: a red tub vacuum with its lid, carry
+  handle, face and ribbed hose looped to the parked wand; a trigger sprayer;
+  a mop bucket with a down-press wringer; a wheelie bin with its wheels at the
+  back; the slipping-figure symbol on the wet floor sign; and a step ladder
+  with a handrail that the climber keeps a hand on.
 - Every cable on screen runs to a wall socket (or, when the job says to unplug,
   to a plug lying on the floor): nothing has a loose end.
 - A *Stop* button for each video, and the *Stop after declaration* setting is now saved.

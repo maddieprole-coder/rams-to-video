@@ -872,26 +872,91 @@ function drawHead(ctx, o, look, face, eye, t, seed) {
   headPath();
   ctx.clip();
   ctx.fillStyle = hair;
-  if (style === "curly") {
-    for (let i = 0; i < 11; i++) {
-      ctx.beginPath();
-      ctx.arc(-R * 1.02 + i * 18.5, -R * 0.68 - (i % 2) * 5, 25, 0, TAU);
-      ctx.fill();
-    }
-  } else if (style === "buzz") {
+  if (style === "buzz") {
+    // close-cropped: follows the skull, with a rounded hairline that rises at
+    // the temples (drawn inside the head, so it reads as very short hair)
     ctx.beginPath();
-    ctx.ellipse(0, -R * 0.64, R * 1.08, R * 0.62, 0, 0, TAU);
-    ctx.fill();
-  } else {
-    ctx.beginPath();
-    ctx.moveTo(-R * 1.1, 14);
-    ctx.bezierCurveTo(-R * 1.1, -R * 1.28, R * 1.1, -R * 1.28, R * 1.1, 12);
-    ctx.quadraticCurveTo(R * 0.35 + fx, -R * 0.56, -R * 0.12 + fx, -R * 0.52);
-    ctx.quadraticCurveTo(-R * 0.68, -R * 0.38, -R * 0.92, 16);
-    ctx.closePath();
+    ctx.moveTo(-R * 1.0, R * 0.05);
+    ctx.lineTo(-R * 1.0, -R * 1.2);
+    ctx.lineTo(R * 1.0, -R * 1.2);
+    ctx.lineTo(R * 1.0, R * 0.05);
+    ctx.quadraticCurveTo(R * 0.86, -R * 0.4, R * 0.55 + fx * 0.5, -R * 0.52);
+    ctx.quadraticCurveTo(fx * 0.5, -R * 0.66, -R * 0.55 + fx * 0.5, -R * 0.52);
+    ctx.quadraticCurveTo(-R * 0.86, -R * 0.4, -R * 1.0, R * 0.05);
     ctx.fill();
   }
   ctx.restore();
+  if (style === "curly") {
+    // a rounded mass of tight curls over the crown and down to the temples
+    const curls = [];
+    for (let i = 0; i <= 12; i++) {
+      const a2 = Math.PI * (1.02 + (i / 12) * 0.96);
+      curls.push([Math.cos(a2) * R * 0.86 + fx * 0.2, -R * 0.2 + Math.sin(a2) * R * 0.92, 17 + (i % 2) * 3]);
+    }
+    const blob = () => {
+      for (const [cx, cy, r] of curls) {
+        ctx.moveTo(cx + r, cy);
+        ctx.arc(cx, cy, r, 0, TAU);
+      }
+      ctx.moveTo(R * 0.8, -R * 0.62);
+      ctx.ellipse(fx * 0.2, -R * 0.66, R * 0.8, R * 0.34, 0, 0, TAU);
+    };
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = line(hair);
+    ctx.beginPath();
+    blob();
+    ctx.stroke();
+    ctx.fillStyle = hair;
+    ctx.beginPath();
+    blob();
+    ctx.fill();
+    // a few curl marks for texture
+    ctx.strokeStyle = shade(hair, 25);
+    ctx.lineWidth = 2.2;
+    for (let i = 0; i < 7; i++) {
+      const cx = -R * 0.6 + i * R * 0.2 + fx * 0.2;
+      const cy = -R * (0.72 + 0.12 * Math.sin(i * 2.1));
+      ctx.beginPath();
+      ctx.arc(cx, cy, 7, 0.9 * Math.PI, 1.9 * Math.PI);
+      ctx.stroke();
+    }
+  }
+  if (style !== "curly" && style !== "buzz") {
+    // a full head of hair: a soft mass that sits over the crown (not clipped
+    // inside the head, which left a strip of bare scalp on top), down to the
+    // temples, with a side-swept fringe across the forehead
+    const hairPath = () => {
+      ctx.moveTo(-R * 0.93, R * 0.12);
+      ctx.bezierCurveTo(-R * 1.06, -R * 0.7, -R * 0.62, -R * 1.13, fx * 0.3, -R * 1.12);
+      ctx.bezierCurveTo(R * 0.66, -R * 1.13, R * 1.06, -R * 0.7, R * 0.93, R * 0.1);
+      ctx.quadraticCurveTo(R * 0.84, -R * 0.36, R * 0.6 + fx * 0.6, -R * 0.5);
+      ctx.bezierCurveTo(R * 0.3 + fx, -R * 0.62, -R * 0.05 + fx, -R * 0.46, -R * 0.3 + fx, -R * 0.54);
+      ctx.quadraticCurveTo(-R * 0.72, -R * 0.62, -R * 0.84, -R * 0.2);
+      ctx.closePath();
+    };
+    paint(ctx, hair, hairPath, 2.6);
+    // a soft sheen and a parting strand, so it reads as hair, not a cap
+    ctx.save();
+    ctx.beginPath();
+    hairPath();
+    ctx.clip();
+    ctx.strokeStyle = shade(hair, 22);
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.5, -R * 0.88);
+    ctx.quadraticCurveTo(-R * 0.1 + fx * 0.3, -R * 1.02, R * 0.32, -R * 0.92);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = shade(hair, -25);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.25 + fx * 0.3, -R * 1.1);
+    ctx.quadraticCurveTo(-R * 0.15 + fx * 0.6, -R * 0.8, -R * 0.3 + fx, -R * 0.56);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   if (style === "bob" || style === "long") {
     ctx.fillStyle = hair;

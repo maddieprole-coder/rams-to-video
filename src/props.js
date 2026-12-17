@@ -81,7 +81,35 @@ export function wetFloorSign(ctx, x, y, open = 1, s = 1) {
     ctx.lineTo(-44, -186);
     ctx.closePath();
   }, 2.6);
-  label(ctx, "!", 0, -206, 40);
+  // the slipping-figure symbol
+  ctx.save();
+  ctx.translate(0, -212);
+  ctx.fillStyle = "#1d1f24";
+  ctx.strokeStyle = "#1d1f24";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.arc(-11, -22, 6, 0, TAU); // head
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(-6, -13); // body leaning back
+  ctx.lineTo(4, 6);
+  ctx.moveTo(-4, -9); // arms flung out
+  ctx.lineTo(-20, -2);
+  ctx.moveTo(-3, -10);
+  ctx.lineTo(12, -18);
+  ctx.moveTo(4, 6); // a foot shooting forward
+  ctx.lineTo(22, -4);
+  ctx.moveTo(4, 6); // the other leg buckling
+  ctx.lineTo(-4, 20);
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-28, 26); // the wet floor
+  ctx.lineTo(28, 26);
+  ctx.stroke();
+  ctx.restore();
   label(ctx, "CAUTION", 0, -146, 23);
   label(ctx, "WET FLOOR", 0, -114, 23);
   ctx.restore();
@@ -89,32 +117,69 @@ export function wetFloorSign(ctx, x, y, open = 1, s = 1) {
 
 /** Mop bucket with wringer, on wheels. */
 export function mopBucket(ctx, x, y) {
+  // a mop bucket with a down-press wringer: a yellow tub on castors, the
+  // wringer on one side with its tall lever, and a carry handle over the tub
   shadow(ctx, x, y, 250);
-
-  // Rear castors
-  for (const dx of [-76, 76]) {
+  const yellow = "#f2c230";
+  for (const dx of [-80, 80]) {
     paint(ctx, "#2b2f3a", () => ctx.arc(x + dx, y - 12, 13, 0, TAU), 2.5);
     paint(ctx, "#7c8590", () => ctx.arc(x + dx, y - 12, 5, 0, TAU), 0);
   }
-
-  // Main bucket body with upper rim lip
-  paint(ctx, "#f2c230", () => ctx.roundRect(x - 112, y - 146, 224, 128, 18), 2.8);
-  paint(ctx, shade("#f2c230", -12), () => ctx.roundRect(x - 104, y - 46, 208, 26, 8), 0);
-  paint(ctx, shade("#f2c230", 12), () => ctx.roundRect(x - 116, y - 154, 232, 18, 8), 2.6);
-
-  // Water surface inside
-  paint(ctx, "#8fc6e8", () => ctx.roundRect(x - 98, y - 148, 124, 14, 6), 2);
-
-  // Side wringer press & lever arm
-  paint(ctx, "#7d8793", () => ctx.roundRect(x + 14, y - 196, 88, 52, 9), 2.6);
-  paint(ctx, "#525b66", () => ctx.roundRect(x + 24, y - 184, 68, 14, 4), 2);
-  limb(ctx, [[x + 88, y - 188], [x + 114, y - 236], [x + 132, y - 236]], 9, "#d6332f");
-
-  // Front castors
-  for (const dx of [-84, 84]) {
-    paint(ctx, "#2b2f3a", () => ctx.arc(x + dx, y - 11, 13, 0, TAU), 2.5);
-    paint(ctx, "#7c8590", () => ctx.arc(x + dx, y - 11, 5, 0, TAU), 0);
+  // the tub, a little wider at the top, with a rolled rim
+  const tub = () => {
+    ctx.moveTo(x - 116, y - 150);
+    ctx.lineTo(x + 116, y - 150);
+    ctx.lineTo(x + 104, y - 26);
+    ctx.quadraticCurveTo(x + 102, y - 16, x + 90, y - 16);
+    ctx.lineTo(x - 90, y - 16);
+    ctx.quadraticCurveTo(x - 102, y - 16, x - 104, y - 26);
+    ctx.closePath();
+  };
+  paint(ctx, yellow, tub, 2.8);
+  ctx.save();
+  ctx.beginPath();
+  tub();
+  ctx.clip();
+  const g = ctx.createLinearGradient(x - 116, 0, x + 116, 0);
+  g.addColorStop(0, "rgba(255,255,255,0.18)");
+  g.addColorStop(0.45, "rgba(255,255,255,0)");
+  g.addColorStop(1, "rgba(0,0,0,0.14)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 120, y - 160, 240, 150);
+  ctx.fillStyle = shade(yellow, -14);
+  ctx.fillRect(x - 120, y - 56, 240, 8); // a moulded band
+  ctx.restore();
+  paint(ctx, shade(yellow, 10), () => ctx.roundRect(x - 122, y - 160, 244, 16, 8), 2.6);
+  // water in the open half
+  paint(ctx, "#8fc6e8", () => ctx.roundRect(x - 106, y - 162, 110, 10, 5), 1.8);
+  // the carry handle over the open half
+  ctx.strokeStyle = "#5d6673";
+  ctx.lineWidth = 6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x - 110, y - 150);
+  ctx.bezierCurveTo(x - 104, y - 230, x - 6, y - 230, x - 2, y - 152);
+  ctx.stroke();
+  // the wringer: a funnel-shaped press on the right half
+  paint(ctx, "#8a949f", () => {
+    ctx.moveTo(x + 6, y - 232);
+    ctx.lineTo(x + 116, y - 232);
+    ctx.lineTo(x + 98, y - 150);
+    ctx.lineTo(x + 24, y - 150);
+    ctx.closePath();
+  }, 2.6);
+  paint(ctx, "#6b7480", () => ctx.roundRect(x + 30, y - 222, 62, 62, 6), 2);
+  ctx.strokeStyle = "#555e69";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + 38, y - 210 + i * 14);
+    ctx.lineTo(x + 84, y - 210 + i * 14);
+    ctx.stroke();
   }
+  // the lever: hinged at the back of the wringer, standing up, black grip
+  limb(ctx, [[x + 108, y - 226], [x + 118, y - 300], [x + 112, y - 372]], 10, "#8a949f");
+  limb(ctx, [[x + 114, y - 340], [x + 111, y - 384]], 16, "#23262d");
 }
 
 /** A flat mop: handle from top to head. */
@@ -264,61 +329,136 @@ export function openBag(ctx, L, R, colour = "#2f3440") {
 
 /** Large wheelie bin; lid 0 closed .. 1 open (hinged at the back). */
 export function wheelieBin(ctx, x, y, lid = 0, colour = "#2f6f4f") {
+  // a 240 L wheelie bin seen from the front: the body narrows to the bottom,
+  // the two wheels sit at the back (only their outer edges show), the lid
+  // overhangs with a lip, and there is a moulded grip under the lid
   shadow(ctx, x, y, 290);
-  // Axle & rear wheels
-  limb(ctx, [[x - 112, y - 24], [x + 112, y - 24]], 10, "#3a4250");
-  for (const wx of [-114, 114]) {
-    paint(ctx, "#2b2f3a", () => ctx.arc(x + wx, y - 22, 22, 0, TAU), 2.8);
-    paint(ctx, "#8d98a4", () => ctx.arc(x + wx, y - 22, 8, 0, TAU), 2);
+  for (const wx of [-94, 94]) {
+    paint(ctx, "#2b2f3a", () => ctx.arc(x + wx, y - 26, 26, 0, TAU), 2.8);
+    paint(ctx, "#6f7a86", () => ctx.arc(x + wx, y - 26, 9, 0, TAU), 2);
   }
-
-  // Bin body with front grip lip
-  paint(ctx, colour, () => {
-    ctx.moveTo(x - 120, y - 328);
-    ctx.lineTo(x + 120, y - 328);
-    ctx.lineTo(x + 102, y - 12);
-    ctx.lineTo(x - 102, y - 12);
+  const body = () => {
+    ctx.moveTo(x - 118, y - 318);
+    ctx.lineTo(x + 118, y - 318);
+    ctx.lineTo(x + 100, y - 30);
+    ctx.quadraticCurveTo(x + 98, y - 10, x + 78, y - 10);
+    ctx.lineTo(x - 78, y - 10);
+    ctx.quadraticCurveTo(x - 98, y - 10, x - 100, y - 30);
+    ctx.closePath();
+  };
+  paint(ctx, colour, body, 2.8);
+  ctx.save();
+  ctx.beginPath();
+  body();
+  ctx.clip();
+  const g = ctx.createLinearGradient(x - 120, 0, x + 120, 0);
+  g.addColorStop(0, "rgba(255,255,255,0.12)");
+  g.addColorStop(0.4, "rgba(255,255,255,0)");
+  g.addColorStop(1, "rgba(0,0,0,0.2)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 130, y - 330, 260, 330);
+  // moulded panels and the stacking ribs
+  ctx.strokeStyle = shade(colour, -22);
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x - 92, y - 250);
+  ctx.lineTo(x - 80, y - 40);
+  ctx.moveTo(x + 92, y - 250);
+  ctx.lineTo(x + 80, y - 40);
+  ctx.stroke();
+  paint(ctx, shade(colour, -12), () => ctx.roundRect(x - 104, y - 300, 208, 30, 10), 2.2); // the grip under the lid
+  ctx.fillStyle = shade(colour, -30);
+  ctx.fillRect(x - 70, y - 286, 140, 6);
+  ctx.restore();
+  // the lid, with its front lip
+  const h = 26 + lid * 145;
+  paint(ctx, shade(colour, 8), () => {
+    ctx.moveTo(x - 128, y - 318);
+    ctx.lineTo(x + 128, y - 318);
+    ctx.lineTo(x + 122 - lid * 8, y - 318 - h);
+    ctx.lineTo(x - 122 + lid * 8, y - 318 - h);
     ctx.closePath();
   }, 2.8);
-  paint(ctx, shade(colour, -14), () => ctx.roundRect(x - 114, y - 268, 228, 12, 5), 0);
-
-  // Lid
-  const h = 30 + lid * 145;
-  paint(ctx, shade(colour, 10), () => {
-    ctx.moveTo(x - 128, y - 328);
-    ctx.lineTo(x + 128, y - 328);
-    ctx.lineTo(x + 122 - lid * 8, y - 328 - h);
-    ctx.lineTo(x - 122 + lid * 8, y - 328 - h);
-    ctx.closePath();
-  }, 2.8);
+  paint(ctx, shade(colour, -6), () => ctx.roundRect(x - 60, y - 322, 120, 12, 5), 2);
   if (lid > 0.2) {
     ctx.fillStyle = "rgba(15,22,30,0.52)";
-    ctx.fillRect(x - 108, y - 334, 216, 10);
+    ctx.fillRect(x - 108, y - 326, 216, 10);
   }
 }
 
 /** Trigger spray bottle; tilt in radians. Nozzle points to +x. */
 export function sprayBottle(ctx, x, y, tilt = 0, colour = "#2f6fd6", s = 1) {
+  // a trigger sprayer seen side-on: a shouldered bottle with a grip waist, a
+  // screw collar, the trigger head with its nozzle pointing to +x, and the
+  // trigger hanging under it. The nozzle tip stays at about (46, -33).
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(tilt);
   ctx.scale(s, s);
-
-  // Bottle body, liquid level & front label band
-  paint(ctx, "#f0f5f9", () => ctx.roundRect(-24, -4, 48, 92, 13), 2.6);
-  ctx.fillStyle = shade(colour, 35);
-  ctx.globalAlpha = 0.45;
+  const body = () => {
+    ctx.moveTo(-11, -4);
+    ctx.lineTo(11, -4);
+    ctx.bezierCurveTo(13, 6, 26, 8, 26, 24); // front shoulder
+    ctx.lineTo(26, 76);
+    ctx.quadraticCurveTo(26, 90, 12, 90);
+    ctx.lineTo(-12, 90);
+    ctx.quadraticCurveTo(-26, 90, -26, 76);
+    ctx.lineTo(-26, 56);
+    ctx.quadraticCurveTo(-20, 44, -26, 32); // the grip waist at the back
+    ctx.lineTo(-26, 24);
+    ctx.bezierCurveTo(-26, 8, -13, 6, -11, -4);
+    ctx.closePath();
+  };
+  paint(ctx, "#eef4f8", body, 2.6);
+  ctx.save();
   ctx.beginPath();
-  ctx.roundRect(-21, 32, 42, 53, 10);
-  ctx.fill();
+  body();
+  ctx.clip();
+  ctx.fillStyle = shade(colour, 55);
+  ctx.globalAlpha = 0.55;
+  ctx.fillRect(-30, 40, 60, 60); // the liquid
   ctx.globalAlpha = 1;
-  paint(ctx, colour, () => ctx.roundRect(-22, 18, 44, 28, 4), 2);
-
-  // Neck collar, trigger head, nozzle & trigger lever
-  paint(ctx, "#3a4250", () => ctx.roundRect(-12, -14, 24, 12, 4), 2.2);
-  paint(ctx, colour, () => ctx.roundRect(-16, -42, 34, 30, 7), 2.5);
-  paint(ctx, shade(colour, -12), () => ctx.roundRect(14, -40, 32, 13, 5), 2.4);
-  paint(ctx, "#3a4250", () => ctx.roundRect(4, -26, 9, 24, 4), 2.2);
+  ctx.fillStyle = "rgba(255,255,255,0.6)";
+  ctx.fillRect(14, 18, 5, 64); // a highlight down the front
+  ctx.restore();
+  // the label, and the dip tube inside
+  paint(ctx, colour, () => ctx.roundRect(-22, 30, 44, 30, 4), 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(-14, 38, 28, 4);
+  ctx.fillRect(-14, 46, 20, 3);
+  ctx.strokeStyle = "rgba(60,70,85,0.35)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-2, -2);
+  ctx.lineTo(-4, 86);
+  ctx.stroke();
+  // collar and trigger head
+  paint(ctx, "#39414d", () => ctx.roundRect(-14, -16, 28, 14, 4), 2.2);
+  ctx.fillStyle = "#4b5461";
+  for (let i = -10; i <= 10; i += 5) ctx.fillRect(i - 1, -14, 2, 10); // grip ribs
+  paint(ctx, colour, () => {
+    ctx.moveTo(-14, -16);
+    ctx.lineTo(-14, -36);
+    ctx.quadraticCurveTo(-14, -46, -2, -46);
+    ctx.lineTo(38, -42);
+    ctx.lineTo(38, -26);
+    ctx.lineTo(20, -26);
+    ctx.quadraticCurveTo(12, -26, 10, -16);
+    ctx.closePath();
+  }, 2.4);
+  ctx.fillStyle = "rgba(255,255,255,0.3)";
+  ctx.fillRect(-8, -42, 36, 3);
+  // nozzle, with the open/closed tab
+  paint(ctx, "#39414d", () => ctx.roundRect(36, -41, 11, 14, 3), 2);
+  paint(ctx, shade(colour, -25), () => ctx.roundRect(40, -46, 5, 6, 1.5), 1.5);
+  // the trigger
+  paint(ctx, shade(colour, -14), () => {
+    ctx.moveTo(14, -26);
+    ctx.quadraticCurveTo(26, -18, 22, 0);
+    ctx.lineTo(16, 0);
+    ctx.quadraticCurveTo(18, -14, 8, -24);
+    ctx.closePath();
+  }, 2.2);
   ctx.restore();
 }
 
@@ -395,69 +535,126 @@ export function sparkle(ctx, x, y, t, phase = 0, size = 1) {
 
 /** Numatic Henry-style canister vacuum standing on the floor at (x, y). */
 export function vacuum(ctx, x, y, colour = "#d6332f") {
-  const black = "#252932";
-  const hoseDir = -1;
+  // A tub vacuum like the red ones on every cleaning cupboard: a red drum on a
+  // black castor base, a black lid with a brim and a carry handle, a friendly
+  // face (the hose socket is its nose), and a ribbed hose looping round to the
+  // chrome wand parked upright at the back. The mains cable goes in on the left.
+  const black = "#23262d";
+  const chrome = "#b9c2cc";
+  shadow(ctx, x, y, 230);
 
-  shadow(ctx, x, y, 224);
-
-  // Flared base bumper & castors
-  paint(ctx, shade(colour, -14), () => ctx.roundRect(x - 88, y - 28, 176, 22, 10), 2.8);
-  for (const wx of [-58, 0, 58]) {
-    paint(ctx, black, () => ctx.arc(x + wx, y - 8, 11, 0, TAU), 2.4);
-    paint(ctx, "#7b8490", () => ctx.arc(x + wx, y - 8, 4, 0, TAU), 0);
-  }
-
-  // Red drum body
-  paint(ctx, colour, () => ctx.roundRect(x - 78, y - 138, 156, 114, 22), 2.8);
-
-  // Henry eyes & smile on the drum front
-  const faceX = x + hoseDir * 6;
-  for (const ex of [-30, 30]) {
-    paint(ctx, "#ffffff", () => ctx.arc(faceX + ex, y - 88, 14, 0, TAU), 2.2);
-    paint(ctx, black, () => ctx.arc(faceX + ex + hoseDir * 3, y - 86, 6.5, 0, TAU), 0);
-  }
-  ctx.strokeStyle = black;
-  ctx.lineWidth = 4.5;
-  ctx.lineCap = "round";
+  // the wand parked at the back, and its floor tool docked behind the base
+  paint(ctx, black, () => ctx.roundRect(x + 18, y - 24, 104, 20, 8), 2.4);
+  limb(ctx, [[x + 66, y - 22], [x + 60, y - 150], [x + 56, y - 262]], 11, chrome);
+  ctx.strokeStyle = "rgba(255,255,255,0.55)";
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(faceX, y - 74, 24, 0.2 * Math.PI, 0.8 * Math.PI);
+  ctx.moveTo(x + 62, y - 40);
+  ctx.lineTo(x + 57, y - 250);
   ctx.stroke();
+  paint(ctx, black, () => ctx.roundRect(x + 44, y - 284, 26, 30, 7), 2.4); // hose cuff on the wand
 
-  // Black motor dome & top carry handle
-  paint(ctx, black, () => {
-    ctx.moveTo(x - 82, y - 134);
-    ctx.quadraticCurveTo(x - 82, y - 196, x, y - 196);
-    ctx.quadraticCurveTo(x + 82, y - 196, x + 82, y - 134);
+  // base: a black bumper skirt, a little wider than the drum, on castors
+  for (const wx of [-64, 64]) paint(ctx, "#15171c", () => ctx.ellipse(x + wx, y - 6, 13, 9, 0, 0, TAU), 2);
+  paint(ctx, black, () => ctx.roundRect(x - 94, y - 34, 188, 26, 12), 2.6);
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
+  ctx.fillRect(x - 84, y - 30, 168, 5);
+
+  // the red drum, very slightly barrel-shaped
+  const drum = () => {
+    ctx.moveTo(x - 86, y - 30);
+    ctx.bezierCurveTo(x - 92, y - 70, x - 88, y - 120, x - 80, y - 150);
+    ctx.lineTo(x + 80, y - 150);
+    ctx.bezierCurveTo(x + 88, y - 120, x + 92, y - 70, x + 86, y - 30);
     ctx.closePath();
-  }, 2.8);
-  paint(ctx, shade(black, 14), () => ctx.roundRect(x - 32, y - 210, 64, 18, 8), 2.5);
-
-  // Corrugated black hose curving out from the front port
-  const portX = faceX;
-  const portY = y - 56;
-  const endX = x + hoseDir * 155;
-  const endY = y - 18;
+  };
+  paint(ctx, colour, drum, 2.8);
   ctx.save();
-  ctx.lineCap = "round";
-  ctx.strokeStyle = shade(black, -18);
-  ctx.lineWidth = 22;
   ctx.beginPath();
-  ctx.moveTo(portX, portY);
-  ctx.bezierCurveTo(portX + hoseDir * 55, portY - 18, endX - hoseDir * 40, endY + 28, endX, endY);
-  ctx.stroke();
-  ctx.strokeStyle = black;
-  ctx.lineWidth = 16;
-  ctx.stroke();
+  drum();
+  ctx.clip();
+  // rounded form: shade toward the right, a soft highlight down the left
+  const g = ctx.createLinearGradient(x - 90, 0, x + 90, 0);
+  g.addColorStop(0, "rgba(255,255,255,0.18)");
+  g.addColorStop(0.35, "rgba(255,255,255,0)");
+  g.addColorStop(0.75, "rgba(0,0,0,0)");
+  g.addColorStop(1, "rgba(0,0,0,0.22)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 100, y - 160, 200, 140);
   ctx.restore();
 
-  // Hose swivel collar
-  paint(ctx, black, () => ctx.arc(portX, portY, 14, 0, TAU), 2.5);
+  // the cable grommet on the left, where the mains lead goes in
+  paint(ctx, black, () => ctx.arc(x - 80, y - 92, 8, 0, TAU), 2);
 
-  // Metal wand & floor head
-  const wandTopX = x - hoseDir * 62;
-  const nozzleX = x - hoseDir * 112;
-  limb(ctx, [[wandTopX, y - 156], [nozzleX, y - 10]], 10, "#9aa4ae");
-  paint(ctx, black, () => ctx.roundRect(nozzleX - 40, y - 16, 80, 16, 6), 2.5);
+  // the lid: a brim, a shallow dome, a carry handle and the on/off switch
+  paint(ctx, black, () => {
+    ctx.moveTo(x - 82, y - 160);
+    ctx.quadraticCurveTo(x - 76, y - 198, x, y - 200);
+    ctx.quadraticCurveTo(x + 76, y - 198, x + 82, y - 160);
+    ctx.closePath();
+  }, 2.6);
+  paint(ctx, black, () => ctx.roundRect(x - 92, y - 164, 184, 18, 9), 2.6);
+  ctx.strokeStyle = "rgba(255,255,255,0.14)";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(x - 56, y - 184);
+  ctx.quadraticCurveTo(x - 20, y - 196, x + 10, y - 196);
+  ctx.stroke();
+  ctx.lineCap = "round";
+  for (const [w, c] of [[17, "#0f1115"], [11, "#2d313a"]]) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(x - 36, y - 196);
+    ctx.bezierCurveTo(x - 34, y - 232, x + 34, y - 232, x + 36, y - 196);
+    ctx.stroke();
+  }
+  paint(ctx, "#8d96a1", () => ctx.roundRect(x + 46, y - 192, 20, 10, 3), 1.8);
+
+  // the face
+  for (const ex of [-30, 30]) {
+    paint(ctx, "#ffffff", () => ctx.arc(x + ex, y - 118, 14, 0, TAU), 2.4);
+    paint(ctx, black, () => ctx.arc(x + ex + 3, y - 115, 6.5, 0, TAU), 0);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(x + ex + 5, y - 117, 2, 0, TAU);
+    ctx.fill();
+  }
+  ctx.strokeStyle = black;
+  ctx.lineWidth = 6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(x, y - 92, 36, 0.24 * Math.PI, 0.76 * Math.PI);
+  ctx.stroke();
+
+  // the hose: out of the nose socket, down and round to the parked wand
+  const nose = [x + 2, y - 88];
+  const hose = () => {
+    ctx.beginPath();
+    ctx.moveTo(nose[0], nose[1]);
+    ctx.bezierCurveTo(x + 2, y - 10, x + 150, y + 6, x + 156, y - 110);
+    ctx.bezierCurveTo(x + 160, y - 200, x + 100, y - 290, x + 58, y - 282);
+  };
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#0d0f13";
+  ctx.lineWidth = 24;
+  hose();
+  ctx.stroke();
+  ctx.strokeStyle = "#2a2e36";
+  ctx.lineWidth = 18;
+  hose();
+  ctx.stroke();
+  // corrugations
+  ctx.strokeStyle = "#454b56";
+  ctx.lineWidth = 18;
+  ctx.lineCap = "butt";
+  ctx.setLineDash([2.5, 6]);
+  hose();
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // the socket ring round the nose
+  paint(ctx, "#15171c", () => ctx.arc(nose[0], nose[1], 15, 0, TAU), 2.4);
+  paint(ctx, "#3a3f49", () => ctx.arc(nose[0], nose[1], 8, 0, TAU), 0);
 }
 /** A cable as a smooth curve through points. */
 export function cable(ctx, pts, colour = "#2b2f3a", w = 9) {
@@ -583,6 +780,11 @@ export function stepLadder(ctx, x, y, h = 430) {
     ctx.stroke();
     steps.push(sy - 10);
   }
+  // the handrail: the front stiles carry on up past the top cap into a rail
+  // at about hip height for someone on the top step (three points of contact)
+  // (flaring out a little, so it stays clear of the person standing inside it)
+  limb(ctx, [[x - 96, y - h - 200], [x + 96, y - h - 200]], 12, "#9aa4ae");
+  for (const sd of [-1, 1]) limb(ctx, [[x + sd * 56, y - h - 60], [x + sd * 96, y - h - 200]], 13, "#9aa4ae");
   paint(ctx, "#d6332f", () => ctx.roundRect(x - 66, y - h - 82, 132, 28, 8), 2.8);
   return steps;
 }
