@@ -8,7 +8,7 @@
 // planScene(text, seed) -> a plan (plain data); drawPlan(ctx, t, plan, v, kit)
 // draws it at t seconds. kit carries the drawing helpers from scenes.js.
 
-import { paint, boxGrip } from "./rig.js";
+import { paint, boxGrip, CARRY_Y } from "./rig.js";
 
 const has = (re, text) => re.test(text);
 
@@ -276,7 +276,7 @@ export function drawPlan(ctx, t, plan, v, kit) {
       const back = span(v2, 1.0, 1.9);
       const cx = moving ? startX - side * cw.x : lerp(tx, standX, back);
       const bx = moving ? cx : tx;
-      const by = moving ? 1070 : lerp(1070, F - 58, lower);
+      const by = moving ? CARRY_Y : lerp(CARRY_Y, F - 58, lower);
       explainAfter = arrive + 2.4;
       person(ctx, {
         ...base,
@@ -439,7 +439,7 @@ export function drawPlan(ctx, t, plan, v, kit) {
               : lerp(moveTo, restX, span(u, 3.9, 4.6));
       const stepping = (u > 0 && u < 0.8) || (u > 1.6 && u < 3.4) || (u > 3.9 && u < 4.6);
       const dirNow = u > 1.6 && u < 3.4 ? side : -side;
-      const bottom = lerp(F + 6, 1070, lift) + (u > 3.2 ? lerp(0, F + 6 - 1070, span(u, 3.3, 3.7)) : 0);
+      const bottom = lerp(F + 6, CARRY_Y, lift) + (u > 3.2 ? lerp(0, F + 6 - CARRY_Y, span(u, 3.3, 3.7)) : 0);
       person(ctx, {
         ...base,
         x: px,

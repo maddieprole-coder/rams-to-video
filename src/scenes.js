@@ -9,7 +9,7 @@
 // drawScene(ctx, name, t, variant) draws it at t seconds into the scene.
 // Everything is drawn for a 1920 x 1440 frame and is a pure function of t.
 
-import { person, walkAt, paint, shade, limb, poseFilter, boxGrip } from "./rig.js";
+import { person, walkAt, paint, shade, limb, poseFilter, boxGrip, CARRY_Y } from "./rig.js";
 import * as P from "./props.js";
 import { planScene, drawPlan } from "./compose.js";
 
@@ -887,7 +887,7 @@ const SCENES = {
       const carrying = left > 0 && u > 1.2 && u < 5.2;
       const startY = F + 6;
       const slot = F - 58 - Math.min(2, n) * 140;
-      const by = u < 2.3 ? lerp(startY, 1060, span(u, 1.4, 2.3)) : u < 4.6 ? 1060 : lerp(1060, slot, span(u, 4.6, 5.1));
+      const by = u < 2.3 ? lerp(startY, CARRY_Y, span(u, 1.4, 2.3)) : u < 4.6 ? CARRY_Y : lerp(CARRY_Y, slot, span(u, 4.6, 5.1));
       const bx = x;
       person(ctx, {
         x,
@@ -1666,7 +1666,7 @@ const SCENES = {
       const walking = (t > 1.6 && t < 4.4) || (back > 0 && back < 1);
       const crouch = span(t, 0.5, 1.0) * (1 - span(t, 1.1, 1.6)) + span(t, 4.3, 4.6) * (1 - span(t, 4.9, 5.2)) * 0.5;
       const top = F - 140;
-      const by = t < 1.6 ? lerp(F + 10, 1050, span(t, 1.1, 1.6)) : t < 4.4 ? 1050 : lerp(1050, top, span(t, 4.4, 4.9));
+      const by = t < 1.6 ? lerp(F + 10, CARRY_Y, span(t, 1.1, 1.6)) : t < 4.4 ? CARRY_Y : lerp(CARRY_Y, top, span(t, 4.4, 4.9));
       const bx = x;
       person(ctx, {
         x,
