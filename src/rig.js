@@ -686,88 +686,129 @@ function pain(ctx, x, y, r, t, amt = 1) {
   ctx.fill();
 }
 
-function digit(ctx, colour, x, y, ang, len, w, curl = 0) {
-  const effLen = Math.max(4, len * lerp(1, 0.42, curl));
-  const bend = curl * 0.48;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang + bend);
-  paint(ctx, colour, () => {
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.46, 0);
-    ctx.bezierCurveTo(-w * 0.42, effLen * 0.45, -w * 0.34, effLen * 0.88, 0, effLen + w * 0.22);
-    ctx.bezierCurveTo(w * 0.34, effLen * 0.88, w * 0.42, effLen * 0.45, w * 0.46, 0);
-    ctx.closePath();
-  }, 2.1);
-  ctx.restore();
+/**
+ * One finger (or thumb) as a path: it tapers from root to a rounded tip and
+ * can bend along its length (bend: total turn in radians, root to tip). The
+ * root end is left open, so stroking it outlines the sides and tip only and
+ * the finger flows into the palm with no seam.
+ */
+function fingerPath(ctx, x, y, ang, len, w, bend = 0) {
+  const N = 6;
+  const tipW = w * 0.8;
+  const Ls = [];
+  const Rs = [];
+  let px = x;
+  let py = y;
+  let a = ang;
+  for (let i = 0; i <= N; i++) {
+    const hw = (w + (tipW - w) * (i / N)) / 2;
+    const nx = -Math.sin(a);
+    const ny = Math.cos(a);
+    Ls.push([px + nx * hw, py + ny * hw]);
+    Rs.push([px - nx * hw, py - ny * hw]);
+    if (i < N) {
+      px += (Math.cos(a) * len) / N;
+      py += (Math.sin(a) * len) / N;
+      a += bend / N;
+    }
+  }
+  a -= bend / N;
+  ctx.moveTo(Rs[0][0], Rs[0][1]);
+  for (let i = 1; i <= N; i++) ctx.lineTo(Rs[i][0], Rs[i][1]);
+  ctx.arc(px, py, tipW / 2, a - Math.PI / 2, a + Math.PI / 2);
+  for (let i = N; i >= 0; i--) ctx.lineTo(Ls[i][0], Ls[i][1]);
 }
 
+/**
+ * A hand at the end of the forearm, drawn as one shape: a soft palm with four
+ * tapering fingers and a thumb, under a single outline, with fine creases
+ * between the fingers (not separate outlined pieces).
+ * st.fingers [thumb, index, middle, ring, little], each 0..1: how far that
+ * finger is curled (a gripping finger folds away from us, so it shows short,
+ * as a knuckle). st.relax 0..1: hanging loose at the side: the wrist lets it
+ * drop, it turns side-on and the fingers fall together. st.vel: how fast it
+ * moves; the fingertips trail a quick move a little. thumbUp: a fist held on
+ * its side with the thumb to the sky.
+ */
 function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, fingers: [0, 0, 0, 0, 0], vel: [0, 0] }) {
   const [hx, hy] = arm.H;
   const fore = Math.atan2(arm.H[1] - arm.E[1], arm.H[0] - arm.E[0]);
   const f = st.fingers || [0, 0, 0, 0, 0];
-  const avgFinger = (f[1] + f[2] + f[3] + f[4]) * 0.25;
   const relax = st.relax ?? 0;
-
-  let ang = fore + angDiff(fore, Math.PI / 2) * 0.45 * relax * (1 - avgFinger * 0.5);
+  const avgFinger = (f[1] + f[2] + f[3] + f[4]) * 0.25;
+  let ang = fore + angDiff(fore, Math.PI / 2) * 0.55 * relax * (1 - avgFinger * 0.5); // a loose wrist lets the hand hang
   const v = st.vel || [0, 0];
   const vp = -v[0] * Math.sin(ang) + v[1] * Math.cos(ang);
-  ang += clamp(-vp / 1600, -0.32, 0.32) * (1 - avgFinger * 0.4);
-  if (thumbUp) ang = -Math.PI / 2 + side * 0.12;
-
+  ang += clamp(-vp / 1400, -0.4, 0.4) * (1 - avgFinger * 0.5); // fingertips lag the move
+  if (thumbUp) ang = (side > 0 ? Math.PI : 0) + side * 0.15; // knuckles toward the body
+  const edge = line(colour);
+  const crease = shade(colour, -12);
   ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(ang);
+  ctx.scale(0.88, 0.88); // in proportion with the slimmer body
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
 
-  if (thumbUp) {
-    paint(ctx, colour, () => {
-      ctx.beginPath();
-      ctx.roundRect(-8, -13, 22, 26, 11);
-    }, 2.2);
-    digit(ctx, colour, 2, -side * 10, -Math.PI / 2 + side * 0.1, 18, 8.5, f[0]);
-    ctx.restore();
-    return;
+  const pw = thumbUp ? 30 : 30 - 6 * relax;
+  const palm = () => ctx.ellipse(1, 0, thumbUp ? 15 : 14, pw / 2, 0, 0, TAU);
+  const lens = [17, 20, 19, 15]; // index, middle, ring, little
+  const gap = thumbUp ? 7.6 : 7.2 - 2.4 * relax;
+  const fingers = [];
+  for (let k = 0; k < 4; k++) {
+    const yy = -side * (1.5 - k) * gap; // k = 0 is the index, on the thumb's side
+    if (thumbUp) {
+      fingers.push({ x: 3, y: yy, ang: side * 0.15, len: 15 - Math.abs(k - 1.2) * 1.6, w: 8.6, bend: side * 1.5 });
+    } else {
+      const fc = f[k + 1] ?? avgFinger;
+      const len = lens[k] * (1 - 0.18 * relax - 0.62 * fc);
+      const fan = (1.5 - k) * 0.075 * (1 - relax) * (1 - fc) * -side;
+      fingers.push({ x: 9, y: yy, ang: fan - side * 0.12 * relax, len, w: 8.2, bend: side * (0.35 * relax + 0.35 * fc) });
+    }
   }
+  fingers.reverse(); // little finger first, so the index is drawn in front
 
-  const palmW = lerp(20, 15, relax * 0.6 + avgFinger * 0.25);
-  const palmH = lerp(23, 19, relax * 0.5);
-  paint(ctx, colour, () => {
+  // 1) one outline round everything: stroke all parts wide, then fill them
+  ctx.lineWidth = 4.6;
+  ctx.strokeStyle = edge;
+  ctx.fillStyle = colour;
+  for (const pass of ["stroke", "fill"]) {
     ctx.beginPath();
-    ctx.roundRect(-palmW * 0.45, -palmH * 0.5, palmW, palmH, 9.5);
-  }, 2.2);
-
-  // Four fingers with independent curl (f[1]..f[4])
-  const lens = [14.5, 17, 16, 13];
-  const spreadBase = [-0.22, -0.07, 0.08, 0.23];
-  const yOffsets = [-7.8, -2.6, 2.6, 7.8];
-
-  for (let i = 0; i < 4; i++) {
-    const fc = f[i + 1] ?? avgFinger;
-    const spread = spreadBase[i] * lerp(1, 0.35, relax * 0.6 + fc * 0.5);
-    digit(
-      ctx,
-      colour,
-      palmW * 0.42,
-      yOffsets[i] * lerp(1, 0.72, relax),
-      spread,
-      lens[i],
-      6.4,
-      fc
-    );
+    palm();
+    ctx[pass]();
+    for (const g of fingers) {
+      ctx.beginPath();
+      fingerPath(ctx, g.x, g.y, g.ang, g.len, g.w, g.bend);
+      ctx[pass]();
+    }
   }
-
-  // Thumb with independent curl (f[0]) on the natural inner side
-  digit(
-    ctx,
-    colour,
-    2,
-    -side * (palmH * 0.44),
-    -side * lerp(0.78, 0.25, f[0]),
-    13,
-    7.2,
-    f[0]
-  );
-
+  // 2) creases: each finger over the one behind it, with a fine line along its
+  // side and tip (the root end stays open, so it melts into the palm)
+  for (let k = 1; k < fingers.length; k++) {
+    const g = fingers[k];
+    ctx.beginPath();
+    fingerPath(ctx, g.x, g.y, g.ang, g.len, g.w, g.bend);
+    ctx.fill();
+    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = crease;
+    ctx.stroke();
+  }
+  // 3) the thumb, in front of the palm, with its own outline (root not stroked)
+  const tc = f[0] ?? 0;
+  const thumb = () => {
+    ctx.beginPath();
+    if (thumbUp) {
+      const up = -Math.PI / 2 - ang; // straight up, in the hand's own frame
+      fingerPath(ctx, 2 + Math.cos(up) * 6, Math.sin(up) * 6, up, 20, 10.5, -side * 0.15);
+    } else fingerPath(ctx, -3, -side * (10 - 3 * relax), -side * (0.8 - 0.6 * relax - 0.4 * tc), 15 - 2 * relax - 2 * tc, 9.5, side * (0.3 + 0.2 * relax + 0.2 * tc));
+  };
+  ctx.fillStyle = colour;
+  thumb();
+  ctx.fill();
+  ctx.lineWidth = 2.3;
+  ctx.strokeStyle = edge;
+  thumb();
+  ctx.stroke();
   ctx.restore();
 }
 

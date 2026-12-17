@@ -81,7 +81,9 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
   the leg with the fingers folded together; they close round things and open
   again over a few frames instead of snapping; and on a quick move the fingers
   trail a little behind the wrist.
-- Hands have four fingers and a thumb; holding something, the fingers curl round it.
+- Each hand is one drawn shape: a soft palm, four tapering fingers with rounded
+  tips and fine creases between them, and a thumb, under a single outline. A grip
+  shows the knuckles with the thumb wrapped over; a thumbs up is a fist on its side.
 - Every cable on screen runs to a wall socket (or, when the job says to unplug,
   to a plug lying on the floor): nothing has a loose end.
 - A *Stop* button for each video, and the *Stop after declaration* setting is now saved.
