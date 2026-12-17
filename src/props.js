@@ -1029,6 +1029,18 @@ export function clipboard(ctx, x, y, ticks = 0, ang = 0, s = 1) {
   ctx.restore();
 }
 
+/**
+ * A clipboard held by one hand at its side edge, a little below the middle,
+ * so the fingers wrap round onto the front and the board stays below the chin.
+ * Pair it with person({ handAng: CLIP_ANG }) so the hand faces across the board.
+ * side: "L" or "R", the hand that holds it.
+ */
+export const CLIP_ANG = { L: 0.2, R: Math.PI - 0.2 };
+export function heldClipboard(ctx, hands, side, ticks = 0, s = 0.9, dir = side === "L" ? 1 : -1) {
+  const [hx, hy] = hands[side];
+  clipboard(ctx, hx + dir * 54 * s, hy - 14 * s, ticks, dir * 0.06, s);
+}
+
 export function pen(ctx, x, y) {
   limb(ctx, [[x, y], [x + 18, y - 44]], 6, "#2f6fd6");
   ctx.fillStyle = "#d9e2ec";

@@ -471,16 +471,6 @@ export function person(ctx, o) {
     ...anchors,
   };
 
-  if (o.hold) {
-    ctx.restore();
-    ctx.save();
-    o.hold(ctx, hands);
-    ctx.restore();
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(s, s);
-  }
-
   ctx.save();
   ctx.translate(0, pivotY);
   ctx.rotate(lean);
@@ -516,15 +506,52 @@ export function person(ctx, o) {
       relax = avgNum(got, k + "x", relaxTarget);
       fArr = rawF.map((val, j) => avgNum(got, k + "f" + j, val));
     }
-    return { curl, relax, fingers: fArr, vel: handVel[k] };
+    const ha = o.handAng && (sd < 0 ? o.handAng.L : o.handAng.R);
+    return { curl, relax, fingers: fArr, vel: handVel[k], ang: ha ?? null };
   };
 
-  hand(ctx, armL, -1, gl[0] || look.skin, o.thumbsUp === "L", state(-1, "hl", 0));
-  hand(ctx, armR, 1, gl[1] || look.skin, o.thumbsUp === "R", state(1, "hr", 1));
+  // A hand listed in o.handBehind holds its prop from behind (a clipboard):
+  // it is drawn before the prop, and only its thumb is drawn again in front.
+  const behind = o.handBehind || "";
+  const H = [
+    [armL, -1, gl[0] || look.skin, o.thumbsUp === "L", state(-1, "hl", 0), behind.includes("L")],
+    [armR, 1, gl[1] || look.skin, o.thumbsUp === "R", state(1, "hr", 1), behind.includes("R")],
+  ];
+  for (const h of H) if (h[5]) hand(ctx, ...h.slice(0, 5));
+  if (o.hold) {
+    ctx.restore();
+    ctx.restore();
+    ctx.save();
+    o.hold(ctx, hands);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.save();
+    ctx.translate(0, pivotY);
+    ctx.rotate(lean);
+    ctx.translate(0, -pivotY);
+  }
+  for (const h of H) hand(ctx, ...h.slice(0, 5), h[5]);
 
   ctx.restore();
   ctx.restore();
   return hands;
+}
+
+/**
+ * Hands for carrying a box (props cardboardBox(x, y, w, h), y = its bottom):
+ * arms round the sides, hands cupped under the bottom corners with the
+ * fingers showing on the front, as a person really carries one.
+ */
+export function boxGrip(bx, by, w, h) {
+  return {
+    handL: [bx - w / 2 + 4, by - 10],
+    handR: [bx + w / 2 - 4, by - 10],
+    handAng: { L: -0.75, R: Math.PI + 0.75 },
+    grip: [true, true],
+    fingers: [0.35, 0.3, 0.35, 0.4, 0.45],
+  };
 }
 
 function arm(ctx, S, a, sleeve, bare) {
@@ -730,7 +757,7 @@ function fingerPath(ctx, x, y, ang, len, w, bend = 0) {
  * moves; the fingertips trail a quick move a little. thumbUp: a fist held on
  * its side with the thumb to the sky.
  */
-function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, fingers: [0, 0, 0, 0, 0], vel: [0, 0] }) {
+function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, fingers: [0, 0, 0, 0, 0], vel: [0, 0] }, thumbOnly = false) {
   const [hx, hy] = arm.H;
   const fore = Math.atan2(arm.H[1] - arm.E[1], arm.H[0] - arm.E[0]);
   const f = st.fingers || [0, 0, 0, 0, 0];
@@ -740,6 +767,7 @@ function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, fingers
   const v = st.vel || [0, 0];
   const vp = -v[0] * Math.sin(ang) + v[1] * Math.cos(ang);
   ang += clamp(-vp / 1400, -0.4, 0.4) * (1 - avgFinger * 0.5); // fingertips lag the move
+  if (st.ang != null) ang = st.ang; // set by the scene, e.g. fingers round the side of a box
   if (thumbUp) ang = (side > 0 ? Math.PI : 0) + side * 0.15; // knuckles toward the body
   const edge = line(colour);
   const crease = shade(colour, -12);
@@ -769,10 +797,11 @@ function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, fingers
   fingers.reverse(); // little finger first, so the index is drawn in front
 
   // 1) one outline round everything: stroke all parts wide, then fill them
+  if (thumbOnly) fingers.length = 0;
   ctx.lineWidth = 4.6;
   ctx.strokeStyle = edge;
   ctx.fillStyle = colour;
-  for (const pass of ["stroke", "fill"]) {
+  for (const pass of thumbOnly ? [] : ["stroke", "fill"]) {
     ctx.beginPath();
     palm();
     ctx[pass]();
@@ -794,7 +823,7 @@ function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, fingers
     ctx.stroke();
   }
   // 3) the thumb, in front of the palm, with its own outline (root not stroked)
-  const tc = f[0] ?? 0;
+  const tc = thumbOnly ? 0 : (f[0] ?? 0); // a thumb over the front of a board lies flat
   const thumb = () => {
     ctx.beginPath();
     if (thumbUp) {

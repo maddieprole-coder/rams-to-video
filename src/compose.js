@@ -8,7 +8,7 @@
 // planScene(text, seed) -> a plan (plain data); drawPlan(ctx, t, plan, v, kit)
 // draws it at t seconds. kit carries the drawing helpers from scenes.js.
 
-import { paint } from "./rig.js";
+import { paint, boxGrip } from "./rig.js";
 
 const has = (re, text) => re.test(text);
 
@@ -118,6 +118,10 @@ export function planScene(text, seed = 0) {
 }
 
 /** Draw a plan at t seconds. */
+// Items drawn as a plain cardboard box (equipment()'s default case).
+const NOT_BOX = ["sign", "cones", "mop", "bucket", "vacuum", "socketOnly", "ladder", "spray", "trolleyProducts", "sharps", "firstaid", "bin", "trolley", "ppe", "board", "extinguisher"];
+const boxy = (kind) => !NOT_BOX.includes(kind);
+
 export function drawPlan(ctx, t, plan, v, kit) {
   const { walkAt, P, key, span, lerp, F, NITRILE, BOSS, cleanersTrolley } = kit;
 
@@ -282,10 +286,8 @@ export function drawPlan(ctx, t, plan, v, kit) {
         face: moving ? -side * 0.5 : -side * 0.3,
         crouch: span(v2, 0.1, 0.6) * 0.5 * (1 - span(v2, 0.9, 1.3)),
         mood: "smile",
-        handL: onTrolley ? null : [bx - 76, by - 56],
-        handR: onTrolley ? null : [bx + 76, by - 56],
-        grip: [true, true],
-        fingers: onTrolley ? "open" : "grip",
+        fingers: "open",
+        ...(onTrolley ? {} : boxGrip(bx, by, 180 * 0.9, 140 * 0.9)),
         hold: (c) => !onTrolley && P.cardboardBox(c, bx, by, 180 * 0.9, 140 * 0.9),
       });
       P.trolley(ctx, tx, F, side < 0);
@@ -310,20 +312,15 @@ export function drawPlan(ctx, t, plan, v, kit) {
         talk: turn !== 2,
         lookAt: pointing ? [bdX, 700] : [cx2, 720],
         [side < 0 ? "handL" : "handR"]: pointing ? [bdX + side * 120, 760 + 30 * Math.sin(t * 2)] : null,
-        [side < 0 ? "handR" : "handL"]: [sx - side * 60, 990],
+        [side < 0 ? "handR" : "handL"]: [sx - side * 70, 975],
+        handAng: { [side < 0 ? "R" : "L"]: P.CLIP_ANG[side < 0 ? "R" : "L"] },
+        handBehind: side < 0 ? "R" : "L",
         fingers:
           side < 0
             ? { L: pointing ? "point" : "open", R: "grip" }
             : { R: pointing ? "point" : "open", L: "grip" },
         hold: (c, h) =>
-          P.clipboard(
-            c,
-            h[side < 0 ? "R" : "L"][0],
-            h[side < 0 ? "R" : "L"][1] - 50,
-            2,
-            side * 0.12,
-            0.9
-          ),
+          P.heldClipboard(c, h, side < 0 ? "R" : "L", 2),
       });
       const giveThumbs = t > 6 && t < 7.4;
       person(ctx, {
@@ -456,6 +453,7 @@ export function drawPlan(ctx, t, plan, v, kit) {
         handR: carried ? [carryX + 84, bottom - 66] : null,
         grip: carried,
         fingers: carried ? "grip" : "open",
+        ...(carried && boxy(plan.main) ? boxGrip(carryX, bottom + 6, 180 * 0.9, 140 * 0.9) : {}),
         hold: (c) => carried && equipment(c, plan.main, carryX, 0.9, false, bottom),
       });
       if (placed) equipment(ctx, plan.main, moveTo, 1);
@@ -495,12 +493,14 @@ export function drawPlan(ctx, t, plan, v, kit) {
         face: bossWalking ? -side * 0.5 : undefined,
         lookAt: u > 1.6 ? [x, 720] : lookAtMain,
         talk: u > 4,
-        handL: [bossX - 40, 980],
-        handR: [bossX + 50, 990 - 20 * Math.max(0, Math.sin(u * 6)) * (u > 2.2)],
+        handL: [bossX - 70, 975],
+        handR: [bossX + 10, 985 - 20 * Math.max(0, Math.sin(u * 6)) * (u > 2.2)],
+        handAng: { L: P.CLIP_ANG.L },
+        handBehind: "L",
         grip: true,
         fingers: "grip",
         hold: (c, h) => {
-          P.clipboard(c, h.L[0] + 10, h.L[1] - 50, u > 3 ? 2 : 1, -0.12);
+          P.heldClipboard(c, h, "L", u > 3 ? 2 : 1);
           P.pen(c, h.R[0], h.R[1]);
         },
       });
@@ -560,21 +560,16 @@ export function drawPlan(ctx, t, plan, v, kit) {
         crouch,
         lookAt: u > 0 ? touch : null,
         [near]: checking ? touch : null,
-        [farH]: [x - side * 40 + side * 10, 960],
+        [farH]: [x - side * 70, 975],
+        handAng: { [side > 0 ? "R" : "L"]: P.CLIP_ANG[side > 0 ? "R" : "L"] },
+        handBehind: side > 0 ? "R" : "L",
         grip: side > 0 ? [false, true] : [true, false],
         fingers:
           side > 0
             ? { L: checking ? "point" : "open", R: "grip" }
             : { R: checking ? "point" : "open", L: "grip" },
         hold: (c, h) =>
-          P.clipboard(
-            c,
-            h[side > 0 ? "R" : "L"][0] - side * 10,
-            h[side > 0 ? "R" : "L"][1] - 40,
-            u > 2.4 ? 2 : 1,
-            -side * 0.12,
-            0.85
-          ),
+          P.heldClipboard(c, h, side > 0 ? "R" : "L", u > 2.4 ? 2 : 1),
       });
       P.hazardBadge(ctx, mx, badgeY, P.pop(t, 0.6) * (1 - span(u, 2.3, 2.6)));
       P.tick(ctx, mx, badgeY, P.pop(u, 2.5));

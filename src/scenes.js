@@ -9,7 +9,7 @@
 // drawScene(ctx, name, t, variant) draws it at t seconds into the scene.
 // Everything is drawn for a 1920 x 1440 frame and is a pure function of t.
 
-import { person, walkAt, paint, shade, limb, poseFilter } from "./rig.js";
+import { person, walkAt, paint, shade, limb, poseFilter, boxGrip } from "./rig.js";
 import * as P from "./props.js";
 import { planScene, drawPlan } from "./compose.js";
 
@@ -583,11 +583,13 @@ const SCENES = {
         lookAt: [760, 720],
         talk: turn === 0,
         tilt: nod,
-        handL: [1100, 930],
+        handL: [1090, 975],
+        handAng: { L: P.CLIP_ANG.L },
+        handBehind: "L",
         handR: [1230 + 10 * Math.sin(t * 2.2) * (turn === 0), 1000 - 30 * (turn === 0) * Math.max(0, Math.sin(t * 2.2))],
         grip: [true, false],
         fingers: { L: "grip", R: turn === 0 ? "point" : "open" },
-        hold: (c, h) => P.clipboard(c, h.L[0] + 10, h.L[1] - 50, 2, -0.12),
+        hold: (c, h) => P.heldClipboard(c, h, "L", 2),
       });
     },
   },
@@ -897,10 +899,10 @@ const SCENES = {
         face,
         crouch,
         lookAt: u < 1.4 ? [640, 1100] : u < 5.2 ? [TX, 1000] : [640, 1000],
-        handL: carrying ? [bx - 84, by - 60] : u < 1.3 && u > 0.5 ? lerp([x - 100, 1010], [x - 94, startY - 60], span(u, 0.5, 1.1)) : null,
-        handR: carrying ? [bx + 84, by - 60] : u < 1.3 && u > 0.5 ? lerp([x + 100, 1010], [x + 94, startY - 60], span(u, 0.5, 1.1)) : null,
-        grip: carrying,
-        fingers: carrying ? "grip" : "open",
+        handL: u < 1.3 && u > 0.5 ? lerp([x - 100, 1010], [x - 84, startY - 73], span(u, 0.5, 1.1)) : null,
+        handR: u < 1.3 && u > 0.5 ? lerp([x + 100, 1010], [x + 84, startY - 73], span(u, 0.5, 1.1)) : null,
+        fingers: "open",
+        ...(carrying ? boxGrip(bx, by, 180, 140) : {}),
         hold: (c) => {
           if (carrying) P.cardboardBox(c, bx, by, 180, 140);
           else if (left > 0 && u <= 1.2) P.cardboardBox(c, 640, F + 6, 180, 140);
@@ -1283,12 +1285,14 @@ const SCENES = {
         tabard: false,
         lookAt: [1330, 930],
         tilt: 0.04 * Math.sin(t * 2.6),
-        handL: [1300, 930],
-        handR: [1350 + write, 900 + write * 0.4],
+        handL: [1290, 975],
+        handR: [1350 + write, 950 + write * 0.4],
+        handAng: { L: P.CLIP_ANG.L },
+        handBehind: "L",
         grip: true,
         fingers: "grip",
         hold: (c, h) => {
-          P.clipboard(c, h.L[0] + 30, h.L[1] - 20, Math.min(3, Math.floor(t / 1.5)), -0.2, 0.9);
+          P.heldClipboard(c, h, "L", Math.min(3, Math.floor(t / 1.5)));
           P.pen(c, h.R[0] - 6, h.R[1] - 2);
         },
       });
@@ -1619,12 +1623,14 @@ const SCENES = {
         walk: w.x < 1000 ? w.walk : null,
         face: 0.5,
         lookAt: [x + 60, F],
-        handL: [x - 200, 940],
-        handR: [x - 130, 930 + 6 * Math.sin(t * 8)],
+        handL: [x - 210, 975],
+        handR: [x - 140, 955 + 6 * Math.sin(t * 8)],
+        handAng: { L: P.CLIP_ANG.L },
+        handBehind: "L",
         grip: true,
         fingers: "grip",
         hold: (c, h) => {
-          P.clipboard(c, h.L[0] + 20, h.L[1] - 20, hazards.filter(seen).length, 0.1, 0.9);
+          P.heldClipboard(c, h, "L", hazards.filter(seen).length);
           P.pen(c, h.R[0], h.R[1]);
         },
       });
@@ -1672,10 +1678,10 @@ const SCENES = {
         face: walking ? (t < 4.4 ? 0.55 : -0.4) : undefined,
         crouch,
         lookAt: t < 1.4 ? [680, F - 100] : t < 5.2 ? [SX, 1000] : [620, 800],
-        handL: holding ? [bx - 96, by - 75] : t > 0.5 && t <= 1.0 ? [680 - 96, F - 70] : null,
-        handR: holding ? [bx + 96, by - 75] : t > 0.5 && t <= 1.0 ? [680 + 96, F - 70] : null,
-        grip: holding,
-        fingers: holding ? "grip" : "open",
+        handL: t > 0.5 && t <= 1.0 ? [680 - 94, F - 68] : null,
+        handR: t > 0.5 && t <= 1.0 ? [680 + 94, F - 68] : null,
+        fingers: "open",
+        ...(holding ? boxGrip(bx, by, 200, 150) : {}),
         hold: (c) => {
           if (holding) P.cardboardBox(c, bx, by, 200, 150);
           else if (t <= 1.0) P.cardboardBox(c, 680, F + 10, 200, 150);
@@ -1699,11 +1705,13 @@ const SCENES = {
         t: t + 0.6,
         tabard: false,
         lookAt: signing ? [1000, 900] : [820, 720],
-        handL: [1045, 990],
+        handL: [1060, 985],
+        handAng: { L: P.CLIP_ANG.R },
+        handBehind: "L",
         grip: [true, false],
         fingers: { L: "grip", R: "open" },
         mood: "happy",
-        hold: (c, h) => P.clipboard(c, h.L[0] - 52, h.L[1] - 70, signing ? 3 : 4, 0.12, 0.95),
+        hold: (c, h) => P.heldClipboard(c, h, "L", signing ? 3 : 4, 0.95, -1),
       });
       person(ctx, {
         x: 820,
