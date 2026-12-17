@@ -507,7 +507,8 @@ export function person(ctx, o) {
       fArr = rawF.map((val, j) => avgNum(got, k + "f" + j, val));
     }
     const ha = o.handAng && (sd < 0 ? o.handAng.L : o.handAng.R);
-    return { curl, relax, fingers: fArr, vel: handVel[k], ang: ha ?? null };
+    const flip = !!(o.palmUp && o.palmUp.includes(sd < 0 ? "L" : "R"));
+    return { curl, relax, fingers: fArr, vel: handVel[k], ang: ha ?? null, flip };
   };
 
   // A hand listed in o.handBehind holds its prop from behind (a clipboard):
@@ -551,6 +552,7 @@ export function boxGrip(bx, by, w, h) {
     handL: [bx - w / 2 + 14, by + 9],
     handR: [bx + w / 2 - 14, by + 9],
     handAng: { L: -0.18, R: Math.PI + 0.18 },
+    palmUp: "LR",
     grip: [true, true],
     fingers: [0.1, 0.2, 0.25, 0.3, 0.35],
   };
@@ -776,7 +778,7 @@ function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, fingers
   ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(ang);
-  ctx.scale(0.88, 0.88); // in proportion with the slimmer body
+  ctx.scale(0.88, st.flip ? -0.88 : 0.88); // palmUp: mirrored, so the thumb is on top
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
