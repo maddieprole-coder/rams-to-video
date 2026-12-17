@@ -972,17 +972,21 @@ const SCENES = {
       paint(ctx, "#f4f6f8", () => ctx.roundRect(960, 370, 300, 40, 10), 3);
       ctx.fillStyle = "rgba(255,240,180,0.5)";
       ctx.fillRect(980, 410, 260, 16);
+      // the helper foots the ladder: close beside it, leaning in, the near hand
+      // gripping the stile (the far arm stays relaxed at the side rather than
+      // reaching across the body)
+      const stileX = (y) => 1020 - 103.5 + ((F - y) / 490) * 47.7;
       person(ctx, {
-        x: 760,
+        x: 800,
         y: F + 20,
         look: v.look2,
         t: t + 1.3,
         face: 0.5,
+        lean: 0.35,
         lookAt: [1020, 600],
-        handL: [890, 1040],
-        handR: [912, 940],
-        grip: true,
-        fingers: "grip",
+        handR: [stileX(950) - 6, 950],
+        grip: [false, true],
+        fingers: { L: "open", R: "grip" },
       });
       person(ctx, {
         x: 1020,
