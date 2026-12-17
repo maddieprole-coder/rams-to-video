@@ -545,15 +545,14 @@ export function person(ctx, o) {
  * fingers showing on the front, as a person really carries one.
  */
 export function boxGrip(bx, by, w, h) {
-  // Hands on the two sides, a little below the middle, fingers curled round
-  // onto the front face and the thumb tucked in, as a box is really held.
-  const y = by - h * 0.38;
+  // The box rests on the palms: hands under its two bottom corners with the
+  // fingers pointing in beneath it, as a box is really carried.
   return {
-    handL: [bx - w / 2 + 6, y],
-    handR: [bx + w / 2 - 6, y],
-    handAng: { L: 0.3, R: Math.PI - 0.3 },
+    handL: [bx - w / 2 + 14, by + 9],
+    handR: [bx + w / 2 - 14, by + 9],
+    handAng: { L: -0.18, R: Math.PI + 0.18 },
     grip: [true, true],
-    fingers: [0.6, 0.75, 0.8, 0.85, 0.9],
+    fingers: [0.1, 0.2, 0.25, 0.3, 0.35],
   };
 }
 

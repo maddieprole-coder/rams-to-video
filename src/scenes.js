@@ -899,8 +899,8 @@ const SCENES = {
         face,
         crouch,
         lookAt: u < 1.4 ? [640, 1100] : u < 5.2 ? [TX, 1000] : [640, 1000],
-        handL: u < 1.3 && u > 0.5 ? lerp([x - 100, 1010], [x - 84, startY - 73], span(u, 0.5, 1.1)) : null,
-        handR: u < 1.3 && u > 0.5 ? lerp([x + 100, 1010], [x + 84, startY - 73], span(u, 0.5, 1.1)) : null,
+        handL: u < 1.3 && u > 0.5 ? lerp([x - 100, 1010], boxGrip(640, startY, 180, 140).handL, span(u, 0.5, 1.1)) : null,
+        handR: u < 1.3 && u > 0.5 ? lerp([x + 100, 1010], boxGrip(640, startY, 180, 140).handR, span(u, 0.5, 1.1)) : null,
         fingers: "open",
         ...(carrying ? boxGrip(bx, by, 180, 140) : {}),
         hold: (c) => {
@@ -1678,8 +1678,8 @@ const SCENES = {
         face: walking ? (t < 4.4 ? 0.55 : -0.4) : undefined,
         crouch,
         lookAt: t < 1.4 ? [680, F - 100] : t < 5.2 ? [SX, 1000] : [620, 800],
-        handL: t > 0.5 && t <= 1.0 ? [680 - 94, F - 68] : null,
-        handR: t > 0.5 && t <= 1.0 ? [680 + 94, F - 68] : null,
+        handL: t > 0.5 && t <= 1.0 ? boxGrip(680, F + 10, 200, 150).handL : null,
+        handR: t > 0.5 && t <= 1.0 ? boxGrip(680, F + 10, 200, 150).handR : null,
         fingers: "open",
         ...(holding ? boxGrip(bx, by, 200, 150) : {}),
         hold: (c) => {
