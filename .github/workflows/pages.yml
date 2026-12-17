@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -42,5 +43,21 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # GitHub Pages is also set to publish the raw main branch ("pages build
+      # and deployment"). That copy cannot run, so if it finishes after this
+      # one the live page looks normal but nothing works (uploads do nothing).
+      # Wait for it to finish, so the built app is always published last.
+      - name: Wait for the branch publish to finish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            s=$(gh run list -R "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --json name,status \
+              -q '.[] | select(.name == "pages build and deployment") | .status' | head -1)
+            echo "branch publish: ${s:-not started}"
+            [ "$s" = completed ] && break
+            [ -z "$s" ] && [ "$i" -gt 9 ] && break
+            sleep 10
+          done
       - id: deployment
         uses: actions/deploy-pages@v4
