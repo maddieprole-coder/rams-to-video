@@ -550,15 +550,14 @@ export function person(ctx, o) {
 export const CARRY_Y = 1030;
 
 export function boxGrip(bx, by, w, h) {
-  // The box rests on the palms: hands under its two bottom corners with the
-  // fingers pointing in beneath it, as a box is really carried.
+  // Hands wrapped round the two bottom corners: palm under the corner, fingers
+  // curled up over the front face, as a box is really gripped.
   return {
-    handL: [bx - w / 2 + 14, by + 9],
-    handR: [bx + w / 2 - 14, by + 9],
-    handAng: { L: -0.55, R: Math.PI + 0.55 },
-    palmUp: "LR",
+    handL: [bx - w / 2 + 6, by - 6],
+    handR: [bx + w / 2 - 6, by - 6],
+    handAng: { L: -0.8, R: Math.PI + 0.8 },
     grip: [true, true],
-    fingers: [0.1, 0.2, 0.25, 0.3, 0.35],
+    fingers: [0.3, 0.85, 0.9, 0.9, 0.95],
   };
 }
 
