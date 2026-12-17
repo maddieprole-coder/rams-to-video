@@ -88,7 +88,9 @@ The first run downloads the voice: about 330 MB on the *Natural* setting, or 90 
   handle, face and ribbed hose looped to the parked wand; a trigger sprayer;
   a mop bucket with a down-press wringer; a wheelie bin with its wheels at the
   back; the slipping-figure symbol on the wet floor sign; and a step ladder
-  with a handrail that the climber keeps a hand on.
+  with a handrail that the climber keeps a hand on; a platform trolley with
+  castors and a foam grip; UK plugs and switched (RCD) sockets; a first aid
+  case; a sharps bin with its label; an office bin with the liner folded over.
 - Every cable on screen runs to a wall socket (or, when the job says to unplug,
   to a plug lying on the floor): nothing has a loose end.
 - A *Stop* button for each video, and the *Stop after declaration* setting is now saved.

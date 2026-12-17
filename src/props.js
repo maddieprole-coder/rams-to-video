@@ -230,38 +230,52 @@ export function wetPatch(ctx, x, y, w, amount = 1) {
 
 /** Small under-desk office bin (open top). */
 export function deskBin(ctx, x, y, liner = true) {
+  // an office waste bin: tapered grey plastic with a rolled rim, the black
+  // liner folded down over the rim
   shadow(ctx, x, y, 136);
-  // Dark interior rim
-  paint(ctx, "#3d4652", () => ctx.ellipse(x, y - 150, 58, 12, 0, 0, TAU), 2.4);
-
-  // Tapered bin shell with vertical rib detail
-  paint(ctx, "#5f6b78", () => {
+  const grey = "#5f6b78";
+  paint(ctx, "#2f3540", () => ctx.ellipse(x, y - 150, 58, 12, 0, 0, TAU), 2.4);
+  const shell = () => {
     ctx.moveTo(x - 58, y - 150);
     ctx.lineTo(x + 58, y - 150);
-    ctx.lineTo(x + 44, y - 4);
-    ctx.lineTo(x - 44, y - 4);
+    ctx.lineTo(x + 46, y - 10);
+    ctx.quadraticCurveTo(x + 44, y - 2, x + 36, y - 2);
+    ctx.lineTo(x - 36, y - 2);
+    ctx.quadraticCurveTo(x - 44, y - 2, x - 46, y - 10);
     ctx.closePath();
-  }, 2.8);
-  ctx.strokeStyle = shade("#5f6b78", -16);
-  ctx.lineWidth = 2.5;
-  for (const rx of [-24, 0, 24]) {
-    ctx.beginPath();
-    ctx.moveTo(x + rx, y - 134);
-    ctx.lineTo(x + rx * 0.8, y - 16);
-    ctx.stroke();
-  }
-
-  // Top collar & folded liner edge
-  paint(ctx, shade("#5f6b78", 12), () => ctx.roundRect(x - 62, y - 156, 124, 12, 5), 2.4);
+  };
+  paint(ctx, grey, shell, 2.8);
+  ctx.save();
+  ctx.beginPath();
+  shell();
+  ctx.clip();
+  const g = ctx.createLinearGradient(x - 58, 0, x + 58, 0);
+  g.addColorStop(0, "rgba(255,255,255,0.16)");
+  g.addColorStop(0.45, "rgba(255,255,255,0)");
+  g.addColorStop(1, "rgba(0,0,0,0.2)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 70, y - 160, 140, 170);
+  ctx.restore();
+  paint(ctx, shade(grey, 14), () => ctx.roundRect(x - 62, y - 158, 124, 12, 6), 2.4); // rolled rim
   if (liner) {
-    paint(ctx, "#2c313b", () => ctx.roundRect(x - 64, y - 164, 128, 14, 6), 2.4);
-    ctx.fillStyle = "#ece7dc";
+    // the liner turned down over the rim, in soft folds
+    paint(ctx, "#2c313b", () => {
+      ctx.moveTo(x - 64, y - 160);
+      ctx.lineTo(x + 64, y - 160);
+      ctx.lineTo(x + 62, y - 132);
+      ctx.quadraticCurveTo(x + 40, y - 126, x + 24, y - 134);
+      ctx.quadraticCurveTo(x + 4, y - 122, x - 18, y - 132);
+      ctx.quadraticCurveTo(x - 40, y - 124, x - 61, y - 134);
+      ctx.closePath();
+    }, 2.4);
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(x - 26, y - 164);
-    ctx.lineTo(x - 18, y - 182);
-    ctx.lineTo(x - 4, y - 164);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(x - 30, y - 156);
+    ctx.lineTo(x - 26, y - 134);
+    ctx.moveTo(x + 18, y - 156);
+    ctx.lineTo(x + 22, y - 136);
+    ctx.stroke();
   }
 }
 
@@ -680,31 +694,70 @@ export function cable(ctx, pts, colour = "#2b2f3a", w = 9) {
 
 /** A UK 3-pin plug, held at (x, y). */
 export function plug(ctx, x, y, ang = 0) {
+  // a UK three-pin plug, pins pointing up (-y): the long earth pin in the
+  // middle, brass live and neutral pins with insulated sleeves, a body with
+  // grip ridges, and the cable coming out of the bottom
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);
-  // Metal pins
-  paint(ctx, "#9aa4ae", () => ctx.roundRect(-15, -48, 8, 20, 2), 2);
-  paint(ctx, "#9aa4ae", () => ctx.roundRect(7, -48, 8, 20, 2), 2);
-  paint(ctx, "#9aa4ae", () => ctx.roundRect(-4, -56, 8, 24, 2), 2);
-  // Plug body & cord grip
-  paint(ctx, "#f4f4f2", () => ctx.roundRect(-24, -30, 48, 56, 9), 2.8);
-  paint(ctx, "#3a4250", () => ctx.roundRect(-10, 24, 20, 14, 4), 2);
+  const brass = "#c9a94e";
+  paint(ctx, brass, () => ctx.roundRect(-4.5, -60, 9, 30, 2), 1.8); // earth
+  for (const px of [-15, 15]) {
+    paint(ctx, brass, () => ctx.roundRect(px - 4, -48, 8, 20, 2), 1.8);
+    paint(ctx, "#2b2f3a", () => ctx.roundRect(px - 4.5, -36, 9, 8, 2), 0); // sleeve
+  }
+  const body = () => {
+    ctx.moveTo(-25, -30);
+    ctx.lineTo(25, -30);
+    ctx.quadraticCurveTo(27, 0, 20, 22);
+    ctx.quadraticCurveTo(14, 30, 0, 30);
+    ctx.quadraticCurveTo(-14, 30, -20, 22);
+    ctx.quadraticCurveTo(-27, 0, -25, -30);
+    ctx.closePath();
+  };
+  paint(ctx, "#f4f4f2", body, 2.6);
+  ctx.save();
+  ctx.beginPath();
+  body();
+  ctx.clip();
+  ctx.fillStyle = "rgba(20,30,60,0.1)";
+  ctx.fillRect(8, -32, 30, 70);
+  ctx.restore();
+  ctx.strokeStyle = "#c9ccd0";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-19, -4 + i * 6);
+    ctx.lineTo(-13, -4 + i * 6);
+    ctx.moveTo(13, -4 + i * 6);
+    ctx.lineTo(19, -4 + i * 6);
+    ctx.stroke();
+  }
+  paint(ctx, "#3a4250", () => ctx.roundRect(-8, 28, 16, 14, 4), 2); // cable grip
   ctx.restore();
 }
 
 /** Wall socket with an RCD adaptor (test/reset buttons). */
 export function socket(ctx, x, y, rcd = true) {
+  // a UK switched wall socket: a white plate with the earth slot above the
+  // live and neutral slots, and a rocker switch (red flash when on). An RCD
+  // socket adds a strip with its TEST and RESET buttons along the top.
   paint(ctx, "#f4f4f2", () => ctx.roundRect(x - 52, y - 42, 104, 84, 11), 2.8);
+  ctx.fillStyle = "rgba(20,30,60,0.06)";
+  ctx.fillRect(x - 46, y + 30, 92, 6);
+  paint(ctx, "#ffffff", () => ctx.roundRect(x - 26, y - 18, 52, 52, 8), 1.6); // the outlet face
   ctx.fillStyle = "#3a4250";
-  ctx.fillRect(x - 20, y - 18, 8, 16);
-  ctx.fillRect(x + 12, y - 18, 8, 16);
-  ctx.fillRect(x - 4, y + 6, 8, 14);
+  ctx.fillRect(x - 3, y - 12, 6, 14);
+  ctx.fillRect(x - 18, y + 14, 12, 6);
+  ctx.fillRect(x + 6, y + 14, 12, 6);
+  // the rocker switch, on
+  paint(ctx, "#e9eaec", () => ctx.roundRect(x + 32, y - 14, 14, 30, 4), 1.8);
+  paint(ctx, "#d6332f", () => ctx.roundRect(x + 35, y - 11, 8, 6, 2), 0);
   if (rcd) {
-    paint(ctx, "#ffffff", () => ctx.roundRect(x - 36, y - 28, 72, 72, 9), 2.8);
-    paint(ctx, "#2f9e57", () => ctx.roundRect(x - 24, y - 15, 19, 13, 3), 2);
-    paint(ctx, "#d6332f", () => ctx.roundRect(x + 5, y - 15, 19, 13, 3), 2);
-    label(ctx, "RCD", x, y + 18, 16);
+    paint(ctx, "#e6e9ec", () => ctx.roundRect(x - 46, y - 38, 92, 16, 5), 1.6);
+    label(ctx, "RCD", x - 18, y - 29, 11);
+    paint(ctx, "#2f9e57", () => ctx.roundRect(x + 6, y - 35, 14, 10, 3), 1.4); // test
+    paint(ctx, "#5d6673", () => ctx.roundRect(x + 24, y - 35, 14, 10, 3), 1.4); // reset
   }
 }
 
@@ -726,10 +779,27 @@ export function mainsLead(ctx, sx, sy, via, to, { rcd = false, colour = "#2b2f3a
 
 /** A plug lying unplugged on the floor at (x, y), its cable leaving to the right. */
 export function plugOnFloor(ctx, x, y) {
-  paint(ctx, "#9aa4ae", () => ctx.roundRect(x - 48, y - 16, 20, 7, 2), 2);
-  paint(ctx, "#9aa4ae", () => ctx.roundRect(x - 48, y - 3, 20, 7, 2), 2);
-  paint(ctx, "#f4f4f2", () => ctx.roundRect(x - 30, y - 24, 54, 36, 9), 2.8);
-  paint(ctx, "#3a4250", () => ctx.roundRect(x + 22, y - 12, 12, 12, 3), 2);
+  // a UK plug lying on its side, pins toward -x, cable off to +x
+  const brass = "#c9a94e";
+  paint(ctx, brass, () => ctx.roundRect(x - 56, y - 7, 28, 8, 2), 1.8); // earth
+  paint(ctx, brass, () => ctx.roundRect(x - 46, y - 19, 18, 7, 2), 1.8);
+  paint(ctx, "#2b2f3a", () => ctx.roundRect(x - 34, y - 19.5, 7, 8, 2), 0);
+  paint(ctx, "#f4f4f2", () => {
+    ctx.moveTo(x - 30, y - 26);
+    ctx.lineTo(x + 14, y - 24);
+    ctx.quadraticCurveTo(x + 26, y - 6, x + 14, y + 12);
+    ctx.lineTo(x - 30, y + 12);
+    ctx.closePath();
+  }, 2.6);
+  ctx.strokeStyle = "#c9ccd0";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x - 6 + i * 6, y - 20);
+    ctx.lineTo(x - 6 + i * 6, y - 14);
+    ctx.stroke();
+  }
+  paint(ctx, "#3a4250", () => ctx.roundRect(x + 18, y - 12, 14, 14, 4), 2);
 }
 
 /** "DO NOT USE" tag hanging from a string at (x, y). */
@@ -791,12 +861,38 @@ export function stepLadder(ctx, x, y, h = 430) {
 
 /** Yellow sharps box with a lid. */
 export function sharpsBox(ctx, x, y) {
+  // a yellow sharps bin with a red lid (its narrow aperture and closing flap)
+  // and a warning label
   shadow(ctx, x, y, 156);
-  paint(ctx, "#f2c230", () => ctx.roundRect(x - 70, y - 130, 140, 128, 10), 2.8);
-  paint(ctx, shade("#f2c230", -12), () => ctx.roundRect(x - 62, y - 42, 124, 38, 6), 0);
-  paint(ctx, "#d6332f", () => ctx.roundRect(x - 78, y - 150, 156, 28, 8), 2.8);
-  paint(ctx, "#3a4250", () => ctx.roundRect(x - 28, y - 144, 56, 10, 4), 0);
-  label(ctx, "SHARPS", x, y - 72, 23);
+  const body = () => {
+    ctx.moveTo(x - 68, y - 128);
+    ctx.lineTo(x + 68, y - 128);
+    ctx.lineTo(x + 62, y - 4);
+    ctx.lineTo(x - 62, y - 4);
+    ctx.closePath();
+  };
+  paint(ctx, "#f2c230", body, 2.8);
+  ctx.save();
+  ctx.beginPath();
+  body();
+  ctx.clip();
+  ctx.fillStyle = "rgba(0,0,0,0.1)";
+  ctx.fillRect(x + 30, y - 130, 40, 130);
+  ctx.restore();
+  paint(ctx, "#d6332f", () => ctx.roundRect(x - 78, y - 150, 156, 26, 8), 2.8);
+  paint(ctx, "#a3231f", () => ctx.roundRect(x - 34, y - 144, 68, 10, 4), 0); // aperture
+  paint(ctx, shade("#d6332f", 12), () => ctx.roundRect(x + 38, y - 158, 30, 10, 4), 2); // closing flap
+  paint(ctx, "#ffffff", () => ctx.roundRect(x - 52, y - 108, 104, 70, 6), 2);
+  // the hazard triangle and wording on the label
+  paint(ctx, "#f2c230", () => {
+    ctx.moveTo(x - 32, y - 64);
+    ctx.lineTo(x - 18, y - 92);
+    ctx.lineTo(x - 4, y - 64);
+    ctx.closePath();
+  }, 2);
+  label(ctx, "!", x - 18, y - 72, 15);
+  label(ctx, "SHARPS", x + 22, y - 84, 13);
+  label(ctx, "ONLY", x + 22, y - 66, 13);
 }
 
 /** A used needle (syringe) at (x, y) at an angle. */
@@ -851,19 +947,39 @@ export function cardboardBox(ctx, x, y, w = 190, h = 140) {
 
 /** Flat platform trolley (a mechanical aid). */
 export function trolley(ctx, x, y, handleRight = false) {
-  const h = handleRight ? -1 : 1;
+  // a flatbed platform trolley seen side-on: a steel-edged deck with a ribbed
+  // rubber mat, a swivel castor in its fork at one end and a fixed wheel at the
+  // other, and a bent tube handle with a foam grip at the far end
+  const h = handleRight ? -1 : 1; // the handle is at the -h*x end
+  const steel = "#7e8894";
   shadow(ctx, x, y, 310);
-  // Wheels
-  for (const dx of [-112, 112]) {
-    paint(ctx, "#2b2f3a", () => ctx.arc(x + dx, y - 16, 17, 0, TAU), 2.6);
-    paint(ctx, "#8d98a4", () => ctx.arc(x + dx, y - 16, 6.5, 0, TAU), 0);
+  // wheels: fixed under the handle, swivel castor at the open end
+  for (const [dx, sw] of [[-h * 108, false], [h * 108, true]]) {
+    const wx = x + dx;
+    paint(ctx, steel, () => {
+      ctx.moveTo(wx - 14, y - 34);
+      ctx.lineTo(wx + 14, y - 34);
+      ctx.lineTo(wx + (sw ? 12 : 10), y - 18);
+      ctx.lineTo(wx - (sw ? 4 : 10), y - 18);
+      ctx.closePath();
+    }, 2);
+    if (sw) paint(ctx, shade(steel, -12), () => ctx.roundRect(wx - 10, y - 40, 20, 8, 3), 1.8); // the swivel plate
+    paint(ctx, "#22252c", () => ctx.arc(wx + (sw ? 4 : 0), y - 17, 17, 0, TAU), 2.6);
+    paint(ctx, "#a7b0ba", () => ctx.arc(wx + (sw ? 4 : 0), y - 17, 6.5, 0, TAU), 1.6);
   }
-  // Deck & non-slip mat
-  paint(ctx, "#2f6fd6", () => ctx.roundRect(x - 142, y - 58, 284, 26, 6), 2.8);
-  paint(ctx, "#252932", () => ctx.roundRect(x - 128, y - 64, 256, 8, 3), 0);
-  // Push handle
-  limb(ctx, [[x - h * 134, y - 52], [x - h * 150, y - 290]], 12, "#5d6673");
-  limb(ctx, [[x - h * 172, y - 290], [x - h * 128, y - 290]], 12, "#2b2f3a");
+  // the deck: steel frame, blue platform, black ribbed mat on top
+  paint(ctx, steel, () => ctx.roundRect(x - 144, y - 40, 288, 10, 3), 2.2);
+  paint(ctx, "#2f6fd6", () => ctx.roundRect(x - 142, y - 56, 284, 18, 5), 2.6);
+  ctx.fillStyle = "rgba(255,255,255,0.2)";
+  ctx.fillRect(x - 136, y - 53, 272, 3);
+  paint(ctx, "#252932", () => ctx.roundRect(x - 132, y - 62, 264, 8, 3), 0);
+  ctx.fillStyle = "#3a404b";
+  for (let i = -124; i <= 120; i += 12) ctx.fillRect(x + i, y - 62, 5, 3);
+  // the handle: a tube rising from the deck end, bending back at the top
+  const hx = x - h * 136;
+  limb(ctx, [[hx, y - 48], [hx - h * 4, y - 230], [hx - h * 22, y - 286]], 11, "#9aa4ae");
+  limb(ctx, [[hx - h * 4, y - 140], [hx + h * 20, y - 56]], 7, "#9aa4ae"); // a brace
+  limb(ctx, [[hx - h * 16, y - 280], [hx - h * 40, y - 292]], 16, "#23262d"); // foam grip
 }
 
 /** Mobile phone, held at (x, y). */
@@ -946,26 +1062,67 @@ export function cone(ctx, x, y, s = 1) {
   ctx.lineTo(27, -50);
   ctx.closePath();
   ctx.fill();
-  paint(ctx, "#2b2f3a", () => ctx.roundRect(-54, -12, 108, 14, 5), 2.5);
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(-15, -104);
+  ctx.lineTo(-12, -120);
+  ctx.lineTo(12, -120);
+  ctx.lineTo(15, -104);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "rgba(0,0,0,0.12)";
+  ctx.beginPath();
+  ctx.moveTo(4, -140);
+  ctx.lineTo(10, -140);
+  ctx.lineTo(38, -10);
+  ctx.lineTo(14, -10);
+  ctx.closePath();
+  ctx.fill();
+  paint(ctx, "#2b2f3a", () => ctx.roundRect(-56, -14, 112, 16, 5), 2.5);
   ctx.restore();
 }
 
 /** First aid kit, held by its handle at (x, y). */
 export function firstAidKit(ctx, x, y) {
-  paint(ctx, "#2f9e57", () => ctx.roundRect(x - 62, y + 10, 124, 84, 11), 2.8);
-  paint(ctx, shade("#2f9e57", -12), () => ctx.roundRect(x - 62, y + 52, 124, 42, 10), 0);
-  ctx.strokeStyle = "#2b2f3a";
-  ctx.lineWidth = 6;
+  // a green first aid case: carry handle on top, a lid seam with two clips,
+  // the white cross, and a FIRST AID label. The body runs from y+10 to y+94.
+  const green = "#2f9e57";
   ctx.lineCap = "round";
+  ctx.strokeStyle = "#23262d";
+  ctx.lineWidth = 8;
   ctx.beginPath();
-  ctx.moveTo(x - 20, y + 12);
-  ctx.lineTo(x - 20, y);
-  ctx.lineTo(x + 20, y);
-  ctx.lineTo(x + 20, y + 12);
+  ctx.moveTo(x - 24, y + 12);
+  ctx.lineTo(x - 24, y + 2);
+  ctx.quadraticCurveTo(x - 24, y - 6, x - 14, y - 6);
+  ctx.lineTo(x + 14, y - 6);
+  ctx.quadraticCurveTo(x + 24, y - 6, x + 24, y + 2);
+  ctx.lineTo(x + 24, y + 12);
   ctx.stroke();
+  const box = () => ctx.roundRect(x - 64, y + 10, 128, 84, 12);
+  paint(ctx, green, box, 2.8);
+  ctx.save();
+  ctx.beginPath();
+  box();
+  ctx.clip();
+  const g = ctx.createLinearGradient(x - 64, 0, x + 64, 0);
+  g.addColorStop(0, "rgba(255,255,255,0.14)");
+  g.addColorStop(0.5, "rgba(255,255,255,0)");
+  g.addColorStop(1, "rgba(0,0,0,0.16)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 70, y, 140, 100);
+  ctx.fillStyle = shade(green, -18);
+  ctx.fillRect(x - 70, y + 28, 140, 3); // lid seam
+  ctx.restore();
+  for (const cx of [-44, 44]) paint(ctx, "#d9dde2", () => ctx.roundRect(x + cx - 7, y + 22, 14, 14, 3), 1.6);
+  paint(ctx, "#ffffff", () => {
+    ctx.rect(x - 7, y + 36, 14, 38);
+    ctx.rect(x - 19, y + 48, 38, 14);
+  }, 0);
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(x - 8, y + 26, 16, 52);
-  ctx.fillRect(x - 26, y + 44, 52, 16);
+  ctx.font = "700 11px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("FIRST AID", x, y + 84);
 }
 
 /** Speech bubble with text. */
