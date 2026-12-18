@@ -1,7 +1,7 @@
 # RAMS to Video
 
-Turn Word risk assessments (RAMS) into short narrated training videos, in the browser.
-Drop in `.docx` files and you get an MP4 for each one: the document as slides, a
+Turn risk assessments (RAMS) into short narrated training videos, in the browser.
+Drop in Word `.docx` or PDF files and you get an MP4 for each one: the document as slides, a
 voiceover written from the assessment, cartoon scenes of cleaners doing the job, and
 captions. Documents never leave the computer. Only the voice model (once) and the
 speech engine are downloaded.
@@ -139,6 +139,9 @@ inspection, combustible build-up, sign-off.
 | File | What it does |
 | --- | --- |
 | `src/slides.js` | Renders the .docx and cuts it into 4:3 slides |
+| `src/pdf.js`, `src/pdf.worker.js` | Reads a PDF with pdf.js (loaded only when a PDF is added), trims and joins its pages, and cuts them into slides at table rules |
+| `src/pdfread.js`, `src/pdflayout.js` | Rebuild a PDF's table rows from where its text sits and from the lines and shaded boxes that draw its tables; join rows cut by a page break |
+| `src/structure.js` | Reads the assessment's parts (task, sections, risks, controls) from table rows; shared by the Word and PDF readers |
 | `src/script.js` | Writes the page-by-page voiceover from the assessment's structure; audits it |
 | `src/story.js` | Writes the spoken briefing for animated videos |
 | `src/check.js` | Sense-checks each sentence before it is recorded |

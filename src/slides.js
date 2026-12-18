@@ -9,6 +9,7 @@ import JSZip from "jszip";
 import { renderAsync } from "docx-preview";
 import html2canvas from "html2canvas-pro";
 import { clean } from "./text.js";
+import { SECTIONS, readStructure } from "./structure.js";
 
 export const SLIDE_W = 1920,
   SLIDE_H = 1440,
@@ -91,51 +92,15 @@ function textNodes(e) {
   for (; n.nextNode();) r.push(n.currentNode);
   return r;
 }
-var SECTIONS = [["method", /^method statement/i], ["training", /^training requirements/i], ["legislation", /^legislation/i], ["emergency", /^emergency procedures/i], ["ppe", /^ppe requirements/i], ["matrix", /risk matrix/i], ["risks", /^risk assessment$/i], ["harm", /^potential harm/i], ["monitoring", /^monitoring procedures/i], ["environment", /^environmental impact/i], ["signoff", /^assessor sign off/i], ["declaration", /^employee declaration/i]];
-function readStructure(e, r) {
-  let n = {
-      task: "",
-      code: "",
-      sections: {},
-      positions: {},
-      risks: []
-    },
-    i = [...e.querySelectorAll("tr")],
-    l = d => [...d.children].map(C => clean(C.innerText)),
-    g = null;
-  for (let d of i) {
-    let C = l(d).filter(Boolean);
-    if (!C.length) continue;
-    let b = C[0];
-    /^task carried out/i.test(b) && C[1] && (n.task = C[1]), /^risk assessment code/i.test(b) && C[1] && (n.code = C[1]), /^assessed by/i.test(b) && C[1] && (n.assessor = C[1]), /^start date/i.test(b) && (n.dates = C.slice(1).join(" "));
-    let B = C.length <= 2 && SECTIONS.find(([, k]) => k.test(b));
-    if (B) {
-      g = B[0], n.positions[g] = d.getBoundingClientRect().top - r, n.sections[g] = n.sections[g] || [];
-      continue;
-    }
-    if (g) {
-      if (g === "risks") {
-        let k = l(d);
-        if (k[0] && k[0].length > 15 && /\d/.test(k.slice(1).join(" "))) {
-          let I = k.find((Q, M) => M > 0 && Q.length > 20) || "",
-            x = k.slice(1).filter(Q => /^\d{1,2}$/.test(Q)).map(Number);
-          n.risks.push({
-            hazard: k[0],
-            top: d.getBoundingClientRect().top - r,
-            nums: x,
-            controls: I.split(/\n+/).map(Q => clean(Q.replace(/^[-•·]\s*/, ""))).filter(Boolean)
-          });
-        }
-        continue;
-      }
-      for (let k of C) for (let I of k.split(/\n+/)) {
-        let x = clean(I.replace(/^[-•·]\s*/, ""));
-        x && n.sections[g].push(x);
-      }
-    }
-  }
-  return n;
+// Table rows of the document, as text cells and the row's top in layout px.
+function domRows(e, r) {
+  return [...e.querySelectorAll("tr")].map(d => ({
+    cells: [...d.children].map(C => clean(C.innerText)),
+    top: d.getBoundingClientRect().top - r
+  }));
 }
+// Reads the RA's parts (task, sections, risks) from its table rows. Shared by
+// the Word and the PDF readers, which each turn their layout into rows.
 export async function docxToSlides(e, {
   year: r,
   stopAtDeclaration: n = !0
@@ -159,7 +124,7 @@ export async function docxToSlides(e, {
       f.onload = f.onerror = G;
     }))), await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));
     let g = i.getBoundingClientRect().top,
-      d = readStructure(i, g),
+      d = readStructure(domRows(i, g)),
       C = i.scrollHeight;
     if (n) {
       let f = [...i.querySelectorAll("tr")].find(G => /^employee declaration/i.test(clean(G.innerText)));

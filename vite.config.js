@@ -25,12 +25,15 @@ const skipOrtWasmAsset = () => ({
 export default defineConfig(({ mode }) => {
   const single = mode === "single";
   const worker = fileURLToPath(new URL("./src/tts.worker.js", import.meta.url));
+  const pdfWorker = fileURLToPath(new URL("./src/pdf.worker.js", import.meta.url));
   return {
     base: "./",
     resolve: {
       alias: [
         // In the single file, the voice worker is inlined; on a site it is its own file.
         { find: /^virtual:tts-worker$/, replacement: worker + (single ? "?worker&inline" : "?worker") },
+        // The PDF reader's worker, the same way.
+        { find: /^virtual:pdf-worker$/, replacement: pdfWorker + (single ? "?worker&inline" : "?worker") },
       ],
     },
     worker: { format: "iife", plugins: () => [skipOrtWasmAsset()] },

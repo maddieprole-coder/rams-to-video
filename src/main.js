@@ -206,8 +206,9 @@ async function addFiles(fileList) {
   voiceReady().catch(() => {});
   let n = 0;
   for (const file of files) {
-    if (!/\.docx$/i.test(file.name)) {
-      showError(`${file.name} is not a Word .docx file. Save it as .docx and try again.`);
+    const isPdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
+    if (!isPdf && !/\.docx$/i.test(file.name)) {
+      showError(`${file.name} is not a Word .docx or a PDF file. Save it as .docx or .pdf and try again.`);
       continue;
     }
     n++;
@@ -220,14 +221,16 @@ async function addFiles(fileList) {
         "div",
         { class: "jobhead" },
         docIcon(),
-        el("div", { class: "jobtitle" }, el("h3", {}, file.name.replace(/\.docx$/i, "")), el("p", { class: "muted", style: "margin:2px 0 0" }, "Reading document…")),
+        el("div", { class: "jobtitle" }, el("h3", {}, file.name.replace(/\.(docx|pdf)$/i, "")), el("p", { class: "muted", style: "margin:2px 0 0" }, "Reading document…")),
         el("span", { class: "spin" }),
       ),
     );
     $("#jobs").append(card);
     try {
       const s = settings();
-      const doc = await docxToSlides(file, { year: s.year, stopAtDeclaration: s.stopAtDeclaration });
+      const doc = isPdf
+        ? await (await import("./pdf.js")).pdfToSlides(file, { stopAtDeclaration: s.stopAtDeclaration })
+        : await docxToSlides(file, { year: s.year, stopAtDeclaration: s.stopAtDeclaration });
       const job = { file, doc, card };
       writeJobScript(job, s);
       jobs.push(job);

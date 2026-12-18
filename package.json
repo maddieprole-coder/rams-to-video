@@ -15,7 +15,8 @@
     "html2canvas-pro": "2.5.0",
     "jszip": "3.10.1",
     "kokoro-js": "1.2.1",
-    "mp4-muxer": "5.2.2"
+    "mp4-muxer": "5.2.2",
+    "pdfjs-dist": "5.7.284"
   },
   "devDependencies": {
     "vite": "^7.3.8",
