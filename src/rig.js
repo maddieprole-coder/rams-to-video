@@ -7,6 +7,10 @@
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, u) => a + (b - a) * u;
+const smoothstep = (x) => {
+  const u = clamp(x, 0, 1);
+  return u * u * (3 - 2 * u);
+};
 
 /** Mix a hex colour toward black (amt < 0) or white (amt > 0). amt in -100..100. */
 export function shade(hex, amt) {
@@ -143,6 +147,18 @@ function resolveFingers(spec, fallbackCurl, isThumbUp) {
   }
   const c = clamp(fallbackCurl, 0, 1);
   return [c * 0.75, c, c, c, c];
+}
+
+function normalizeGoggles(spec) {
+  if (!spec) return null;
+  if (typeof spec === "object") {
+    if (spec.on === false) return null;
+    return {
+      don: clamp(spec.don ?? 1, 0, 1),
+      tint: spec.tint || "rgba(170,225,255,0.48)",
+    };
+  }
+  return { don: 1, tint: "rgba(170,225,255,0.48)" };
 }
 
 export function person(ctx, o) {
@@ -541,9 +557,9 @@ export function person(ctx, o) {
 }
 
 /**
- * Hands for carrying a box (props cardboardBox(x, y, w, h), y = its bottom):
- * arms round the sides, hands cupped under the bottom corners with the
- * fingers showing on the front, as a person really carries one.
+- Hands for carrying a box (props cardboardBox(x, y, w, h), y = its bottom):
+- arms round the sides, hands cupped under the bottom corners with the
+- fingers showing on the front, as a person really carries one.
  */
 // Height of a carried box's bottom edge: about the navel, so the elbows bend
 // and the forearms come forward under it.
@@ -721,10 +737,10 @@ function pain(ctx, x, y, r, t, amt = 1) {
 }
 
 /**
- * One finger (or thumb) as a path: it tapers from root to a rounded tip and
- * can bend along its length (bend: total turn in radians, root to tip). The
- * root end is left open, so stroking it outlines the sides and tip only and
- * the finger flows into the palm with no seam.
+- One finger (or thumb) as a path: it tapers from root to a rounded tip and
+- can bend along its length (bend: total turn in radians, root to tip). The
+- root end is left open, so stroking it outlines the sides and tip only and
+- the finger flows into the palm with no seam.
  */
 function fingerPath(ctx, x, y, ang, len, w, bend = 0) {
   const N = 6;
@@ -753,385 +769,6 @@ function fingerPath(ctx, x, y, ang, len, w, bend = 0) {
   for (let i = N; i >= 0; i--) ctx.lineTo(Ls[i][0], Ls[i][1]);
 }
 
-/**
- * A hand at the end of the forearm, drawn as one shape: a soft palm with four
- * tapering fingers and a thumb, under a single outline, with fine creases
- * between the fingers (not separate outlined pieces).
- * st.fingers [thumb, index, middle, ring, little], each 0..1: how far that
- * finger is curled (a gripping finger folds away from us, so it shows short,
- * as a knuckle). st.relax 0..1: hanging loose at the side: the wrist lets it
- * drop, it turns side-on and the fingers fall together. st.vel: how fast it
- * moves; the fingertips trail a quick move a little. thumbUp: a fist held on
- * its side with the thumb to the sky.
- */
 function hand(ctx, arm, side, colour, thumbUp, st = { curl: 0, relax: 0, fingers: [0, 0, 0, 0, 0], vel: [0, 0] }, thumbOnly = false) {
   const [hx, hy] = arm.H;
-  const fore = Math.atan2(arm.H[1] - arm.E[1], arm.H[0] - arm.E[0]);
-  const f = st.fingers || [0, 0, 0, 0, 0];
-  const relax = st.relax ?? 0;
-  const avgFinger = (f[1] + f[2] + f[3] + f[4]) * 0.25;
-  let ang = fore + angDiff(fore, Math.PI / 2) * 0.55 * relax * (1 - avgFinger * 0.5); // a loose wrist lets the hand hang
-  const v = st.vel || [0, 0];
-  const vp = -v[0] * Math.sin(ang) + v[1] * Math.cos(ang);
-  ang += clamp(-vp / 1400, -0.4, 0.4) * (1 - avgFinger * 0.5); // fingertips lag the move
-  if (st.ang != null) ang = st.ang; // set by the scene, e.g. fingers round the side of a box
-  if (thumbUp) ang = (side > 0 ? Math.PI : 0) + side * 0.15; // knuckles toward the body
-  const edge = line(colour);
-  const crease = shade(colour, -12);
-  ctx.save();
-  ctx.translate(hx, hy);
-  ctx.rotate(ang);
-  ctx.scale(0.88, st.flip ? -0.88 : 0.88); // palmUp: mirrored, so the thumb is on top
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-
-  const pw = thumbUp ? 30 : 30 - 6 * relax;
-  const palm = () => ctx.ellipse(1, 0, thumbUp ? 15 : 14, pw / 2, 0, 0, TAU);
-  const lens = [17, 20, 19, 15]; // index, middle, ring, little
-  const gap = thumbUp ? 7.6 : 7.2 - 2.4 * relax;
-  const fingers = [];
-  for (let k = 0; k < 4; k++) {
-    const yy = -side * (1.5 - k) * gap; // k = 0 is the index, on the thumb's side
-    if (thumbUp) {
-      fingers.push({ x: 3, y: yy, ang: side * 0.15, len: 15 - Math.abs(k - 1.2) * 1.6, w: 8.6, bend: side * 1.5 });
-    } else {
-      const fc = f[k + 1] ?? avgFinger;
-      const len = lens[k] * (1 - 0.18 * relax - 0.62 * fc);
-      const fan = (1.5 - k) * 0.075 * (1 - relax) * (1 - fc) * -side;
-      fingers.push({ x: 9, y: yy, ang: fan - side * 0.12 * relax, len, w: 8.2, bend: side * (0.35 * relax + 0.35 * fc) });
-    }
-  }
-  fingers.reverse(); // little finger first, so the index is drawn in front
-
-  // 1) one outline round everything: stroke all parts wide, then fill them
-  if (thumbOnly) fingers.length = 0;
-  ctx.lineWidth = 4.6;
-  ctx.strokeStyle = edge;
-  ctx.fillStyle = colour;
-  for (const pass of thumbOnly ? [] : ["stroke", "fill"]) {
-    ctx.beginPath();
-    palm();
-    ctx[pass]();
-    for (const g of fingers) {
-      ctx.beginPath();
-      fingerPath(ctx, g.x, g.y, g.ang, g.len, g.w, g.bend);
-      ctx[pass]();
-    }
-  }
-  // 2) creases: each finger over the one behind it, with a fine line along its
-  // side and tip (the root end stays open, so it melts into the palm)
-  for (let k = 1; k < fingers.length; k++) {
-    const g = fingers[k];
-    ctx.beginPath();
-    fingerPath(ctx, g.x, g.y, g.ang, g.len, g.w, g.bend);
-    ctx.fill();
-    ctx.lineWidth = 1.3;
-    ctx.strokeStyle = crease;
-    ctx.stroke();
-  }
-  // 3) the thumb, in front of the palm, with its own outline (root not stroked)
-  const tc = thumbOnly ? 0 : (f[0] ?? 0); // a thumb over the front of a board lies flat
-  const thumb = () => {
-    ctx.beginPath();
-    if (thumbUp) {
-      const up = -Math.PI / 2 - ang; // straight up, in the hand's own frame
-      fingerPath(ctx, 2 + Math.cos(up) * 6, Math.sin(up) * 6, up, 20, 10.5, -side * 0.15);
-    } else fingerPath(ctx, -3, -side * (10 - 3 * relax), -side * (0.8 - 0.6 * relax - 0.4 * tc), 15 - 2 * relax - 2 * tc, 9.5, side * (0.3 + 0.2 * relax + 0.2 * tc));
-  };
-  ctx.fillStyle = colour;
-  thumb();
-  ctx.fill();
-  ctx.lineWidth = 2.3;
-  ctx.strokeStyle = edge;
-  thumb();
-  ctx.stroke();
-  ctx.restore();
-}
-
-function angDiff(a, b) {
-  return Math.atan2(Math.sin(b - a), Math.cos(b - a));
-}
-
-function shoe(ctx, x, y, colour, face, sd) {
-  const w = 60;
-  const turn = face * 10;
-  paint(ctx, shade(colour, 32), () => ctx.roundRect(x - w / 2 + turn, y - 9, w, 12, 6), 2.6);
-  paint(ctx, colour, () => {
-    ctx.moveTo(x - w / 2 + 2 + turn, y - 6);
-    ctx.bezierCurveTo(x - w / 2 + turn, y - 32, x - 12 + turn * 1.3, y - 36, x + 2 + turn * 1.3, y - 36);
-    ctx.bezierCurveTo(x + w / 2 + turn, y - 34, x + w / 2 - 2 + turn, y - 14, x + w / 2 - 2 + turn, y - 6);
-    ctx.closePath();
-  }, 2.6);
-  ctx.fillStyle = "rgba(255,255,255,0.14)";
-  ctx.beginPath();
-  ctx.ellipse(x - 10 + turn * 1.5, y - 24, 11, 5, -0.2, 0, TAU);
-  ctx.fill();
-}
-
-function drawHead(ctx, o, look, face, eye, t, seed) {
-  const R = M.head;
-  const skin = look.skin;
-  const hair = look.hair;
-  const fx = face * 18;
-  const style = look.hairStyle || "short";
-
-  const headPath = () => {
-    ctx.moveTo(0, -R);
-    ctx.bezierCurveTo(R * 0.62, -R, R * 0.94, -R * 0.56, R * 0.9, -R * 0.05);
-    ctx.bezierCurveTo(R * 0.88, R * 0.45, R * 0.58, R * 0.88, 0, R * 0.98);
-    ctx.bezierCurveTo(-R * 0.58, R * 0.88, -R * 0.88, R * 0.45, -R * 0.9, -R * 0.05);
-    ctx.bezierCurveTo(-R * 0.94, -R * 0.56, -R * 0.62, -R, 0, -R);
-    ctx.closePath();
-  };
-
-  if (style === "bob" || style === "long") {
-    const hLen = style === "long" ? R * 1.75 : R * 1.35;
-    paint(ctx, hair, () => ctx.roundRect(-R * 0.95, -R * 0.95, R * 1.9, hLen, 42), 2.6);
-  }
-  if (style === "ponytail") {
-    paint(ctx, hair, () => ctx.ellipse(-face * 26 - 58, 6, 24, 46, 0.35, 0, TAU), 2.6);
-  }
-  if (style === "bun") {
-    paint(ctx, hair, () => ctx.ellipse(0, -R - 12, 28, 24, 0, 0, TAU), 2.6);
-  }
-
-  for (const sd of [-1, 1]) {
-    if (sd * face < -0.35) continue;
-    paint(ctx, skin, () => ctx.ellipse(sd * (R * 0.88) - face * 9, 8, 12, 18, 0, 0, TAU), 2.6);
-  }
-
-  paint(ctx, skin, headPath);
-  softTone(ctx, headPath, skin, -8);
-
-  // Full crown & side-temple coverage clipped cleanly to the head
-  ctx.save();
-  headPath();
-  ctx.clip();
-  ctx.fillStyle = hair;
-  if (style === "buzz") {
-    // close-cropped: follows the skull, with a rounded hairline that rises at
-    // the temples (drawn inside the head, so it reads as very short hair)
-    ctx.beginPath();
-    ctx.moveTo(-R * 1.0, R * 0.05);
-    ctx.lineTo(-R * 1.0, -R * 1.2);
-    ctx.lineTo(R * 1.0, -R * 1.2);
-    ctx.lineTo(R * 1.0, R * 0.05);
-    ctx.quadraticCurveTo(R * 0.86, -R * 0.4, R * 0.55 + fx * 0.5, -R * 0.52);
-    ctx.quadraticCurveTo(fx * 0.5, -R * 0.66, -R * 0.55 + fx * 0.5, -R * 0.52);
-    ctx.quadraticCurveTo(-R * 0.86, -R * 0.4, -R * 1.0, R * 0.05);
-    ctx.fill();
-  }
-  ctx.restore();
-  if (style === "curly") {
-    // a rounded mass of tight curls over the crown and down to the temples
-    const curls = [];
-    for (let i = 0; i <= 12; i++) {
-      const a2 = Math.PI * (1.02 + (i / 12) * 0.96);
-      curls.push([Math.cos(a2) * R * 0.86 + fx * 0.2, -R * 0.2 + Math.sin(a2) * R * 0.92, 17 + (i % 2) * 3]);
-    }
-    const blob = () => {
-      for (const [cx, cy, r] of curls) {
-        ctx.moveTo(cx + r, cy);
-        ctx.arc(cx, cy, r, 0, TAU);
-      }
-      ctx.moveTo(R * 0.8, -R * 0.62);
-      ctx.ellipse(fx * 0.2, -R * 0.66, R * 0.8, R * 0.34, 0, 0, TAU);
-    };
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = line(hair);
-    ctx.beginPath();
-    blob();
-    ctx.stroke();
-    ctx.fillStyle = hair;
-    ctx.beginPath();
-    blob();
-    ctx.fill();
-    // a few curl marks for texture
-    ctx.strokeStyle = shade(hair, 25);
-    ctx.lineWidth = 2.2;
-    for (let i = 0; i < 7; i++) {
-      const cx = -R * 0.6 + i * R * 0.2 + fx * 0.2;
-      const cy = -R * (0.72 + 0.12 * Math.sin(i * 2.1));
-      ctx.beginPath();
-      ctx.arc(cx, cy, 7, 0.9 * Math.PI, 1.9 * Math.PI);
-      ctx.stroke();
-    }
-  }
-  if (style !== "curly" && style !== "buzz") {
-    // a full head of hair: a soft mass that sits over the crown (not clipped
-    // inside the head, which left a strip of bare scalp on top), down to the
-    // temples, with a side-swept fringe across the forehead
-    const hairPath = () => {
-      ctx.moveTo(-R * 0.93, R * 0.12);
-      ctx.bezierCurveTo(-R * 1.06, -R * 0.7, -R * 0.62, -R * 1.13, fx * 0.3, -R * 1.12);
-      ctx.bezierCurveTo(R * 0.66, -R * 1.13, R * 1.06, -R * 0.7, R * 0.93, R * 0.1);
-      ctx.quadraticCurveTo(R * 0.84, -R * 0.36, R * 0.6 + fx * 0.6, -R * 0.5);
-      ctx.bezierCurveTo(R * 0.3 + fx, -R * 0.62, -R * 0.05 + fx, -R * 0.46, -R * 0.3 + fx, -R * 0.54);
-      ctx.quadraticCurveTo(-R * 0.72, -R * 0.62, -R * 0.84, -R * 0.2);
-      ctx.closePath();
-    };
-    paint(ctx, hair, hairPath, 2.6);
-    // a soft sheen and a parting strand, so it reads as hair, not a cap
-    ctx.save();
-    ctx.beginPath();
-    hairPath();
-    ctx.clip();
-    ctx.strokeStyle = shade(hair, 22);
-    ctx.globalAlpha = 0.45;
-    ctx.lineWidth = 4;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(-R * 0.5, -R * 0.88);
-    ctx.quadraticCurveTo(-R * 0.1 + fx * 0.3, -R * 1.02, R * 0.32, -R * 0.92);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = shade(hair, -25);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-R * 0.25 + fx * 0.3, -R * 1.1);
-    ctx.quadraticCurveTo(-R * 0.15 + fx * 0.6, -R * 0.8, -R * 0.3 + fx, -R * 0.56);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  if (style === "bob" || style === "long") {
-    ctx.fillStyle = hair;
-    for (const sd of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(sd * (R * 0.84), 6, 15, R * 0.58, 0, 0, TAU);
-      ctx.fill();
-    }
-  }
-
-  const bt = (t + hash(seed) * 5) % 4.3;
-  const blink =
-    bt < 0.12 ||
-    (bt > 2.1 && bt < 2.2 && hash(seed + Math.floor((t + hash(seed) * 5) / 4.3)) > 0.5);
-  const ex = (sd) => fx + sd * 26 * (1 - Math.abs(face) * 0.25);
-  const ey = -4;
-
-  for (const sd of [-1, 1]) {
-    const cx = ex(sd);
-    if (blink) {
-      ctx.strokeStyle = "#2a2230";
-      ctx.lineWidth = 3.5;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(cx, ey, 9, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
-      continue;
-    }
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.ellipse(cx, ey, 11.5, 14, 0, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = "#2a2230";
-    ctx.beginPath();
-    ctx.ellipse(cx + eye[0] * 4.5, ey + eye[1] * 4.5 + 2, 7, 8.5, 0, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(cx + eye[0] * 4.5 + 2.8, ey + eye[1] * 4.5 - 2, 2.4, 0, TAU);
-    ctx.fill();
-  }
-
-  const mood = o.mood || "smile";
-  const lift = mood === "worried" || mood === "o" ? 6 : 0;
-  ctx.strokeStyle = shade(hair, -22);
-  ctx.lineWidth = 5;
-  ctx.lineCap = "round";
-  for (const sd of [-1, 1]) {
-    const cx = ex(sd);
-    ctx.beginPath();
-    if (mood === "worried") {
-      ctx.moveTo(cx - sd * 11, ey - 22 - lift);
-      ctx.lineTo(cx + sd * 11, ey - 18 - lift + 5);
-    } else {
-      ctx.moveTo(cx - 12, ey - 20 - lift);
-      ctx.quadraticCurveTo(cx, ey - 25 - lift, cx + 12, ey - 20 - lift);
-    }
-    ctx.stroke();
-  }
-
-  ctx.strokeStyle = shade(skin, -26);
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.moveTo(fx * 1.2 + 2, 8);
-  ctx.quadraticCurveTo(fx * 1.2 + 8 * Math.sign(face || 1), 21, fx * 1.2 - 2, 23);
-  ctx.stroke();
-
-  ctx.fillStyle = "rgba(235,115,110,0.15)";
-  for (const sd of [-1, 1]) {
-    ctx.beginPath();
-    ctx.ellipse(ex(sd) + sd * 7, 23, 11, 6, 0, 0, TAU);
-    ctx.fill();
-  }
-
-  const mx = fx * 1.15;
-  const my = 39;
-  let open = 0;
-  if (o.talk) {
-    const syl = Math.sin(t * 13.1 + seed) * 0.55 + Math.sin(t * 7.7 + seed * 2) * 0.45;
-    open = Math.max(0, syl) * (0.45 + 0.55 * Math.max(0, Math.sin(t * 1.9 + seed)));
-  }
-  if (mood === "o") open = Math.max(open, 0.55);
-  if (open > 0.12) {
-    paint(ctx, "#7a2b35", () => ctx.ellipse(mx, my + 2, 12 + open * 3.5, 4.5 + open * 10, 0, 0, TAU), 2.5);
-    ctx.fillStyle = "#e46b7a";
-    ctx.beginPath();
-    ctx.ellipse(mx, my + 4 + open * 6, 7.5, 2.5 + open * 2.5, 0, 0, Math.PI);
-    ctx.fill();
-  } else {
-    ctx.strokeStyle = "#7a2b35";
-    ctx.lineWidth = 4.2;
-    ctx.beginPath();
-    if (mood === "worried") {
-      ctx.moveTo(mx - 13, my + 6);
-      ctx.quadraticCurveTo(mx, my - 4, mx + 13, my + 6);
-    } else if (mood === "flat") {
-      ctx.moveTo(mx - 11, my + 2);
-      ctx.lineTo(mx + 11, my + 2);
-    } else {
-      const w = mood === "happy" ? 18 : 14;
-      ctx.moveTo(mx - w, my - 2);
-      ctx.quadraticCurveTo(mx, my + (mood === "happy" ? 14 : 10), mx + w, my - 2);
-    }
-    ctx.stroke();
-  }
-
-  if (look.glasses && !o.goggles) {
-    ctx.strokeStyle = "#2a2230";
-    ctx.lineWidth = 3.5;
-    for (const sd of [-1, 1]) {
-      ctx.beginPath();
-      ctx.roundRect(ex(sd) - 18, ey - 15, 36, 30, 10);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(ex(-1) + 18, ey - 4);
-    ctx.lineTo(ex(1) - 18, ey - 4);
-    ctx.stroke();
-  }
-  if (o.goggles) {
-    ctx.fillStyle = "#3a4250";
-    ctx.fillRect(-R * 0.9, ey - 8, R * 1.8, 11);
-    paint(ctx, "rgba(170,225,255,0.55)", () => ctx.roundRect(fx - 50, ey - 21, 100, 40, 17), 4);
-    ctx.fillStyle = "rgba(255,255,255,0.6)";
-    ctx.fillRect(fx - 36, ey - 14, 20, 5.5);
-  }
-  if (o.earDefenders) {
-    ctx.strokeStyle = "#e0a800";
-    ctx.lineWidth = 11;
-    ctx.beginPath();
-    ctx.arc(0, -6, R + 7, Math.PI * 1.08, Math.PI * 1.92);
-    ctx.stroke();
-    for (const sd of [-1, 1]) {
-      paint(ctx, "#f2c230", () => ctx.roundRect(sd * (R - 2) - 17 - face * 9, -15, 34, 48, 13), 3.5);
-    }
-  }
-}
-
-export function walkAt(t, { x0, speed = 170, t0 = 0, stride = 240, s = 1 }) {
-  const d = Math.max(0, t - t0) * speed;
-  return { x: x0 + d, walk: d / (stride * s) };
-}
+  const fore = Math.atan2(
