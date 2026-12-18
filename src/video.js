@@ -157,7 +157,7 @@ function plainScene(images, starts, total) {
  * animate: moving camera, title card, captions and illustrated workers.
  * Returns {blob, ext, seconds}.
  */
-export async function makeVideo(slides, clips, onProgress, { pause = PAUSE, cap = 90, animate = false, title = "" } = {}) {
+export async function makeVideo(slides, clips, onProgress, { pause = PAUSE, cap = 90, animate = false, title = "", subtitle = "" } = {}) {
   const images = await Promise.all(slides.map((s) => createImageBitmap(s)));
   try {
     const { starts, total: full } = timeline(
@@ -178,6 +178,7 @@ export async function makeVideo(slides, clips, onProgress, { pause = PAUSE, cap 
           fadeOut: FADE_OUT,
           captions: captionTimes(clips, starts, pause.lead, SAMPLE_RATE),
           title,
+          subtitle,
         })
       : plainScene(images, starts, total);
     const codecs = await pickCodecs();

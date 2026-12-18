@@ -62,7 +62,7 @@ const YOUR_WORDS = [
 ];
 
 /** "Keep heaters clear of flammable items (e.g. curtains, paper)" -> "...items, like curtains and paper". */
-function unbracket(s) {
+export function unbracket(s) {
   return s
     .replace(/\s*\((?:e\.g\.?|eg|such as)\s*([^)]*)\)/gi, (m, x) => `, like ${joinAnd(x.split(/,\s*/))}`)
     .replace(/\s*\(typically ([^)]*?)\+? ?metres?([^)]*)\)/gi, (m, n, rest) => `, at least ${n} metres away${/de-?energi/i.test(rest) ? " unless the power is off" : ""}`)
@@ -71,7 +71,7 @@ function unbracket(s) {
     .replace(/\s*\([^)]*\)/g, "");
 }
 
-function forYou(control) {
+export function forYou(control) {
   let s = clean(control).replace(/\.$/, "");
   s = unbracket(s);
   s = plainEnglish(s);
@@ -226,7 +226,16 @@ export function writeStory(doc, budget = 240, closing = "", minWords = 0) {
     add(2, "And report every accident and near miss, however small. That's how the next one gets stopped.", "Report every accident and near miss, however small.");
   add(3, "Stay safe, and look out for each other.");
 
-  // ---------- fit the budget ----------
+  return fitAndSpread(items, slides, budget, closing);
+}
+
+/**
+ * Shortens a script to the word budget, least important first, and shares
+ * its sentences out over the slides in order. Each item is
+ * { p: priority 0 (must say) to 3, vers: [longest ... shortest] }.
+ */
+export function fitAndSpread(items, slides, budget, closing = "", slideOf = null) {
+  items.forEach((x) => { x.k = x.k || 0; x.off = !!x.off; });
   const text = () => items.filter((x) => !x.off).map((x) => x.vers[x.k]).join(" ");
   const over = () => words(text()) + (closing ? words(closing) : 0) > budget;
   const shorten = (x) => (x.k < x.vers.length - 1 ? (x.k++, true) : false);
@@ -246,9 +255,20 @@ export function writeStory(doc, budget = 240, closing = "", minWords = 0) {
       drop.off = true;
     }
   }
-  void minWords;
 
   // ---------- one script per slide, in order ----------
+  if (slideOf && items.some((x) => x.at !== undefined)) {
+    // each sentence on the slide its source is on; the sign-off goes with
+    // the last thing said
+    const out = slides.map(() => []);
+    let k = 0;
+    for (const x of items.filter((y) => !y.off)) {
+      if (x.at !== undefined) k = slideOf(x.at);
+      out[k].push(x.vers[x.k]);
+    }
+    if (closing) out[out.reduce((m, o, i) => (o.length ? i : m), 0)].push(closing);
+    return out.map((o) => o.join(" "));
+  }
   const live = items.filter((x) => !x.off).map((x) => x.vers[x.k]);
   const out = slides.map(() => []);
   const total = live.reduce((a, s) => a + words(s), 0) || 1;

@@ -196,7 +196,14 @@ export async function docxToSlides(e, {
       info: d,
       onSlide: p,
       slideText: A,
-      text: clean(i.innerText)
+      text: clean(i.innerText),
+      slideTops: I.map(([f, G]) => [f, G]),
+      // Every table row and loose paragraph, in reading order: what the
+      // readers for other kinds of document (COSHH, data sheets, talks) use.
+      rows: [...i.querySelectorAll("tr, section > p, section > div > p, section > ul > li, section > ol > li")].map(Z => ({
+        cells: Z.tagName === "TR" ? [...Z.children].map(D => clean(D.innerText)) : [clean(Z.innerText)],
+        top: Z.getBoundingClientRect().top - g
+      })).filter(Z => Z.cells.some(Boolean))
     };
   } finally {
     i.remove();

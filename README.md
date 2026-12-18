@@ -3,7 +3,22 @@
 Turn risk assessments (RAMS) into short narrated training videos, in the browser.
 Drop in Word `.docx` or PDF files and you get an MP4 for each one: the document as slides, a
 voiceover written from the assessment, cartoon scenes of cleaners doing the job, and
-captions. Documents never leave the computer. Only the voice model (once) and the
+captions.
+
+It also takes:
+
+- **COSHH assessments**: the video covers what the product is for, how it can
+  harm you, the PPE, how to use and store it, spills, first aid and disposal.
+- **Safety data sheets (SDS)**: the same briefing, taken from the sheet's
+  numbered sections (hazards, first aid, spills, handling, storage, PPE,
+  disposal).
+- **Toolbox talks**: the topic and its key facts, then what to do and what to
+  look out for.
+
+The kind of document is worked out from what it says. In the document-slides
+style, each sentence is spoken while the page it comes from is on screen, and
+pages with nothing to say (a data sheet's transport or toxicology tables) are
+left out. Documents never leave the computer. Only the voice model (once) and the
 speech engine are downloaded.
 
 ## Using it
@@ -144,6 +159,8 @@ inspection, combustible build-up, sign-off.
 | `src/structure.js` | Reads the assessment's parts (task, sections, risks, controls) from table rows; shared by the Word and PDF readers |
 | `src/script.js` | Writes the page-by-page voiceover from the assessment's structure; audits it |
 | `src/story.js` | Writes the spoken briefing for animated videos |
+| `src/kinds.js` | Tells a COSHH assessment, safety data sheet or toolbox talk from a risk assessment, and reads its parts |
+| `src/brief.js` | Writes the spoken briefing for COSHH assessments, safety data sheets and toolbox talks |
 | `src/check.js` | Sense-checks each sentence before it is recorded |
 | `src/pronounce.js` | Pronunciation fixes, acronyms, digit-by-digit numbers |
 | `src/tts.js`, `src/tts.worker.js` | Voice worker pool, cache, download progress |

@@ -3,6 +3,8 @@ import JSZip from "jszip";
 import { docxToSlides } from "./slides.js";
 import { writeScript, auditAssessment, fallbackLines, DEFAULT_CLOSING } from "./script.js";
 import { writeStory } from "./story.js";
+import { writeBrief } from "./brief.js";
+import { classify } from "./kinds.js";
 import { checkScripts } from "./check.js";
 import { DEFAULT_FIXES, parseFixes, parseWordList, prepareSpeech } from "./pronounce.js";
 import {
@@ -221,7 +223,7 @@ async function addFiles(fileList) {
         "div",
         { class: "jobhead" },
         docIcon(),
-        el("div", { class: "jobtitle" }, el("h3", {}, file.name.replace(/\.(docx|pdf)$/i, "")), el("p", { class: "muted", style: "margin:2px 0 0" }, "Reading document…")),
+        el("div", { class: "jobtitle" }, el("h3", {}, file.name.replace(/(\.(docx?|pdf))+$/i, "")), el("p", { class: "muted", style: "margin:2px 0 0" }, "Reading document…")),
         el("span", { class: "spin" }),
       ),
     );
@@ -231,6 +233,7 @@ async function addFiles(fileList) {
       const doc = isPdf
         ? await (await import("./pdf.js")).pdfToSlides(file, { stopAtDeclaration: s.stopAtDeclaration })
         : await docxToSlides(file, { year: s.year, stopAtDeclaration: s.stopAtDeclaration });
+      classify(doc);
       const job = { file, doc, card };
       writeJobScript(job, s);
       jobs.push(job);
@@ -244,11 +247,17 @@ async function addFiles(fileList) {
   updateBatch();
 }
 
+// The sign-off line names the kind of document ("…this COSHH assessment").
+const closingFor = (doc, s) => (doc.brief ? s.closing.replace(/\brisk assessment\b/i, doc.brief.label) : s.closing);
+
 function writeJobScript(job, s) {
-  // animated videos get a spoken briefing; document videos narrate each page
-  const write = s.animate ? writeStory : writeScript;
-  const draft = write(job.doc, Math.round((s.maxSeconds - 2) * 2.75), s.closing, MIN_WORDS);
-  const check = checkScripts(draft, { closing: s.closing, fallback: fallbackLines(job.doc) });
+  // Risk assessments: animated videos get a spoken briefing, document videos
+  // narrate each page. Other documents (COSHH, data sheets, toolbox talks)
+  // always get a spoken briefing written for their kind.
+  const write = job.doc.brief ? writeBrief : s.animate ? writeStory : writeScript;
+  const closing = closingFor(job.doc, s);
+  const draft = write(job.doc, Math.round((s.maxSeconds - 2) * 2.75), closing, MIN_WORDS, { follow: !s.animate });
+  const check = checkScripts(draft, { closing, fallback: fallbackLines(job.doc) });
   job.scripts = check.scripts;
   job.check = check;
 }
@@ -355,9 +364,10 @@ function renderJob(job) {
   );
   const noteText = job.scriptNote
     ? job.scriptNote.textContent
-    : "Summary script written from the document. You can edit any slide. " + (job.check ? checkSummary(job.check) : "");
+    : (doc.brief ? `Read as a ${doc.brief.label}: the script is a spoken briefing on it. ` : "") +
+      "Summary script written from the document. You can edit any slide. " + (job.check ? checkSummary(job.check) : "");
   job.scriptNote = el("p", { class: "muted" }, noteText);
-  const issues = auditAssessment(doc);
+  const issues = doc.brief ? [] : auditAssessment(doc);
   const audit = issues.length > 0;
   job.status = el("div", { class: "status" });
   job.out = el("div", { class: "out" });
@@ -521,7 +531,7 @@ async function recordJob(job) {
     await voiceReady();
     check();
 
-    const checked = checkScripts(job.scripts, { closing: s.closing, fallback: fallbackLines(job.doc) });
+    const checked = checkScripts(job.scripts, { closing: closingFor(job.doc, s), fallback: fallbackLines(job.doc) });
     const lines = checked.scripts;
     const removed = checked.notes.flat().filter((n) => n.type === "removed");
 
@@ -573,15 +583,27 @@ async function recordJob(job) {
     }
 
     progress(job, VOICE_SHARE, "Building video…");
-    const fit = fitToLength(clips, HARD_CAP - 0.5, s.closing, MIN_SECONDS);
+    // A briefing on slides leaves out the pages it says nothing about.
+    let slides = job.doc.slides;
+    if (job.doc.brief && !s.animate) {
+      const keep = lines.map((t, i) => (t.trim() ? i : -1)).filter((i) => i >= 0);
+      if (keep.length) {
+        slides = keep.map((i) => job.doc.slides[i]);
+        clips = keep.map((i) => clips[i]);
+      }
+    }
+    const fit = fitToLength(clips, HARD_CAP - 0.5, closingFor(job.doc, s), MIN_SECONDS);
     const { blob, ext, seconds } = await makeVideo(
-      job.doc.slides,
+      slides,
       fit.clips,
       (p) => {
         progress(job, VOICE_SHARE + (1 - VOICE_SHARE) * p, "Building video…");
         if (job.cancelled) throw new Cancelled();
       },
-      { pause: fit.pause, cap: HARD_CAP, animate: s.animate, title: job.doc.info?.task || job.doc.title },
+      { pause: fit.pause, cap: HARD_CAP, animate: s.animate,
+        title: job.doc.info?.task || job.doc.title,
+        subtitle: { coshh: "COSHH briefing", sds: "Product safety briefing", talk: "Toolbox talk" }[job.doc.kind] || "",
+      },
     );
 
     const url = URL.createObjectURL(blob);

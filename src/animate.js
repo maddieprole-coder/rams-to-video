@@ -130,13 +130,15 @@ export function animatedScene({ W, H, total, fadeIn, fadeOut, captions, title, s
   //    second best when that is a close match, or else one generated from
   //    what is being said.
   const topic = pickScene(title || "");
+  const FIRST_AID = new Set(["eyewash", "handwash", "phone"]);
   const repeats = {};
   const cast_ = [];
   segments = merged.map((g) => {
     // The job's own scene (the MEWP on a MEWP job) may come back, with
     // another cleaner and further into its action, so it never plays the same.
     const prev = merged.indexOf(g) > 0 ? cast_[cast_.length - 1] : null;
-    const again = (n) => n === topic && prev !== n;
+    // First aid goes back to the sink or the phone as often as the steps do.
+    const again = (n) => (n === topic || FIRST_AID.has(n)) && prev !== n;
     const fresh = g.cands.slice(0, 2).find((n) => !used.has(n) || again(n));
     if (fresh) {
       const k = (repeats[fresh] = (repeats[fresh] ?? -1) + 1);

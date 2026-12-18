@@ -43,52 +43,88 @@ export function dropRunningLines(pages) {
     const mine = new Set();
     for (const it of p.items) {
       const edge = it.y1 < p.height * 0.1 || it.y0 > p.height * 0.9;
-      if (edge && key(it)) mine.add(key(it) + "@" + Math.round(it.y0 / 4));
+      if (edge && key(it)) mine.add(key(it) + "@" + Math.round(it.y0 / 12));
     }
     for (const k of mine) seen.set(k, (seen.get(k) || 0) + 1);
   }
   const need = Math.max(2, Math.ceil(pages.length / 2));
   for (const p of pages) {
-    p.items = p.items.filter((it) => (seen.get(key(it) + "@" + Math.round(it.y0 / 4)) || 0) < need);
+    p.items = p.items.filter((it) => (seen.get(key(it) + "@" + Math.round(it.y0 / 12)) || 0) < need);
   }
 }
 
-// Puts a cell's text items into lines, and lines into paragraphs. Wrapped lines
-// join into one paragraph; a bullet, a gap or a short line ends one.
-export function cellText(items, edge = Infinity) {
-  const its = [...items].sort((a, b) => a.base - b.base || a.x0 - b.x0);
+// Groups text items into lines by their baseline. A bullet drawn in a symbol
+// font often sits a little off the line, so it joins by its middle instead.
+function toLines(items) {
+  const its = [...items].filter((it) => it.str.trim()).sort((a, b) => a.base - b.base || a.x0 - b.x0);
   const lines = [];
-  for (const it of its) {
+  for (const it of its.filter((i) => !BULLET.test(i.str.trim()))) {
     const l = lines.find((L) => Math.abs(L.base - it.base) < Math.max(2, it.size * 0.35));
     if (l) l.items.push(it);
     else lines.push({ base: it.base, size: it.size, items: [it] });
   }
-  lines.sort((a, b) => a.base - b.base);
-  for (const l of lines) {
-    l.items.sort((a, b) => a.x0 - b.x0);
-    let s = "", prev = null;
-    for (const it of l.items) {
-      let t = it.str;
-      if (BULLET.test(t.trim()) && !prev) t = "-";
-      if (prev && it.x0 - prev.x1 > it.size * 0.15 && !/\s$/.test(s) && !/^\s/.test(t)) s += " ";
-      s += t;
-      prev = it;
-    }
-    l.text = clean(s);
-    l.x0 = l.items[0].x0;
-    l.x1 = Math.max(...l.items.map((i) => i.x1));
-    l.bullet = /^[-•]\s/.test(l.text) || /^\d{1,2}[.)]\s/.test(l.text);
+  for (const it of its.filter((i) => BULLET.test(i.str.trim()))) {
+    const mid = (it.y0 + it.y1) / 2;
+    const l = lines
+      .filter((L) => L.items.some((x) => x.x0 > it.x0) && Math.abs((L.base - L.size * 0.3) - mid) < L.size * 0.8)
+      .sort((x, y) => Math.abs(x.base - it.base) - Math.abs(y.base - it.base))[0];
+    if (l) l.items.push(it);
+    else lines.push({ base: it.base, size: it.size, items: [it] });
   }
-  const right = Math.min(edge, Math.max(...lines.map((l) => l.x1), isFinite(edge) ? edge - 6 : 0));
+  for (const l of lines) finishLine(l);
+  return lines.sort((a, b) => a.base - b.base || a.x0 - b.x0);
+}
+
+function finishLine(l) {
+  l.items.sort((a, b) => a.x0 - b.x0);
+  let s = "", prev = null;
+  for (const it of l.items) {
+    let t = it.str;
+    if (BULLET.test(t.trim()) && !prev) t = "-";
+    if (prev && it.x0 - prev.x1 > it.size * 0.15 && !/\s$/.test(s) && !/^\s/.test(t)) s += " ";
+    s += t;
+    prev = it;
+  }
+  l.text = clean(s);
+  l.x0 = l.items[0].x0;
+  l.x1 = Math.max(...l.items.map((i) => i.x1));
+  l.y0 = Math.min(...l.items.map((i) => i.y0));
+  l.y1 = Math.max(...l.items.map((i) => i.y1));
+  l.bullet = /^[-•]\s/.test(l.text) || /^\d{1,2}[.)]\s/.test(l.text);
+  return l;
+}
+
+// Joins lines into paragraphs: a wrapped line carries on the one above; a
+// bullet, a number, a gap or a short line above starts a new one.
+function toParagraphs(lines, rightOf) {
   const paras = [];
-  lines.forEach((l, i) => {
-    const p = lines[i - 1];
-    const brk = !p || l.bullet || l.base - p.base > Math.max(p.size, l.size) * 1.75 ||
-      (p.x1 < right - Math.max(28, p.size * 4) && !/[,\-–]$/.test(p.text) && /^[A-Z0-9("']/.test(l.text));
-    if (brk) paras.push(l.text);
-    else paras[paras.length - 1] += (/-$/.test(paras[paras.length - 1]) && /^[a-z]/.test(l.text) ? "" : " ") + l.text;
-  });
-  return paras.filter(Boolean).join("\n");
+  for (const l of lines) {
+    const p = paras.filter((q) => {
+      const last = q.lines.at(-1);
+      return l.base > last.base && l.base - last.base <= Math.max(last.size, l.size) * 1.75 && Math.abs(l.x0 - q.x0) < Math.max(30, l.size * 3) && !q.closed;
+    }).at(-1);
+    const last = p && p.lines.at(-1);
+    const brk = !p || l.bullet ||
+      (last.x1 < rightOf(last) - Math.max(28, last.size * 4) && !/[,\-–]$/.test(last.text) && /^[A-Z0-9("']/.test(l.text));
+    if (brk) {
+      if (p) p.closed = true;
+      paras.push({ lines: [l], x0: l.bullet ? l.items.find((i) => !BULLET.test(i.str.trim()) && !/^\d{1,2}[.)]$/.test(i.str.trim()))?.x0 ?? l.x0 : l.x0 });
+    } else p.lines.push(l);
+  }
+  return paras.map((q) => ({
+    text: q.lines.reduce((t, l) => (t ? t + (/-$/.test(t) && /^[a-z]/.test(l.text) ? "" : " ") + l.text : l.text), ""),
+    top: Math.min(...q.lines.map((l) => l.y0)),
+    bottom: Math.max(...q.lines.map((l) => l.y1)),
+    x0: Math.min(...q.lines.map((l) => l.x0)),
+  })).filter((q) => q.text);
+}
+
+// Puts a cell's text items into lines, and lines into paragraphs.
+export function cellText(items, edge = Infinity) {
+  const lines = toLines(items);
+  if (!lines.length) return "";
+  const right = Math.min(edge, Math.max(...lines.map((l) => l.x1), isFinite(edge) ? edge - 6 : 0));
+  return toParagraphs(lines, () => right).map((p) => p.text).join("\n");
 }
 
 // Splits text items into columns at the vertical gaps no text crosses. A lone
@@ -113,25 +149,60 @@ function splitColumns(items) {
   return out.filter((c) => c.length);
 }
 
+// Finds the tables: lines that meet each other, with at least one vertical
+// and two horizontal ones. A lone line (an underlined heading, a rule under
+// a title) is not a table.
+export function findTables({ h, v }) {
+  const all = [...h.map((r) => ({ h: r })), ...v.map((r) => ({ v: r }))];
+  const parent = all.map((_, i) => i);
+  const root = (i) => (parent[i] === i ? i : (parent[i] = root(parent[i])));
+  const touch = (a, b) => {
+    if (a.h && b.h) return Math.abs(a.h.y - b.h.y) < 1.5 && a.h.x0 <= b.h.x1 + 2 && b.h.x0 <= a.h.x1 + 2;
+    if (a.v && b.v) return Math.abs(a.v.x - b.v.x) < 1.5 && a.v.y0 <= b.v.y1 + 2 && b.v.y0 <= a.v.y1 + 2;
+    const H = a.h || b.h, V = a.v || b.v;
+    return V.x >= H.x0 - 2 && V.x <= H.x1 + 2 && H.y >= V.y0 - 2 && H.y <= V.y1 + 2;
+  };
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (touch(all[i], all[j])) parent[root(i)] = root(j);
+  const groups = new Map();
+  all.forEach((r, i) => {
+    const k = root(i);
+    if (!groups.has(k)) groups.set(k, { h: [], v: [] });
+    r.h ? groups.get(k).h.push(r.h) : groups.get(k).v.push(r.v);
+  });
+  return [...groups.values()]
+    .filter((g) => g.v.length >= 1 && g.h.length >= 2)
+    .map((g) => ({
+      ...g,
+      x0: Math.min(...g.h.map((r) => r.x0), ...g.v.map((r) => r.x)),
+      x1: Math.max(...g.h.map((r) => r.x1), ...g.v.map((r) => r.x)),
+      y0: Math.min(...g.h.map((r) => r.y), ...g.v.map((r) => r.y0)),
+      y1: Math.max(...g.h.map((r) => r.y), ...g.v.map((r) => r.y1)),
+    }));
+}
+
 /**
  * Builds the rows of one page.
  * @param {{width:number,height:number,items:object[],rules:{h:object[],v:object[]}}} page
  * @returns {{cells:string[], top:number, bottom:number}[]}
  */
 export function pageRows(page) {
-  const { h, v } = page.rules;
+  const tables = findTables(page.rules);
   const bands = new Map();
+  const free = [];
   for (const it of page.items) {
     if (!it.str.trim()) continue;
     const cx = (it.x0 + it.x1) / 2, cy = (it.y0 + it.y1) / 2;
+    const t = tables.findIndex((T) => cx >= T.x0 - 1 && cx <= T.x1 + 1 && cy >= T.y0 - 1 && cy <= T.y1 + 1);
+    if (t < 0) { free.push(it); continue; }
     let top = -Infinity, bottom = Infinity;
-    for (const r of h) {
+    for (const r of tables[t].h) {
       if (cx < r.x0 - 1 || cx > r.x1 + 1) continue;
       if (r.y <= cy && r.y > top) top = r.y;
       if (r.y >= cy && r.y < bottom) bottom = r.y;
     }
-    const key = top + "|" + bottom;
-    if (!bands.has(key)) bands.set(key, { top, bottom, items: [] });
+    if (!isFinite(top) || !isFinite(bottom)) { free.push(it); continue; }
+    const key = t + "|" + top + "|" + bottom;
+    if (!bands.has(key)) bands.set(key, { t, top, bottom, items: [] });
     bands.get(key).items.push(it);
   }
   // A shaded cell draws its own box inside the row's rules: fold a band that
@@ -139,23 +210,14 @@ export function pageRows(page) {
   const merged = [];
   const sorted = [...bands.values()].sort((a, b) => (b.bottom - b.top) - (a.bottom - a.top));
   for (const b of sorted) {
-    const into = isFinite(b.top) && isFinite(b.bottom) && merged.find((c) => isFinite(c.top) && isFinite(c.bottom) &&
-      c.top - 3 <= b.top && b.bottom <= c.bottom + 3 && b.bottom - b.top >= (c.bottom - c.top) * 0.5);
+    const into = merged.find((c) => c.t === b.t && c.top - 3 <= b.top && b.bottom <= c.bottom + 3 && b.bottom - b.top >= (c.bottom - c.top) * 0.5);
     if (into) into.items.push(...b.items);
     else merged.push(b);
   }
   const rows = [];
   for (const b of merged) {
-    if (b.top === -Infinity || b.bottom === Infinity) {
-      // Free text outside a table: one row per paragraph.
-      const text = cellText(b.items).split("\n");
-      const lines = [...b.items].sort((x, y) => x.y0 - y.y0);
-      const t0 = lines[0].y0, t1 = Math.max(...lines.map((i) => i.y1));
-      text.forEach((t, k) => rows.push({ cells: [t], top: t0 + ((t1 - t0) * k) / text.length, bottom: t0 + ((t1 - t0) * (k + 1)) / text.length }));
-      continue;
-    }
     const bh = b.bottom - b.top;
-    const walls = v.filter((r) => r.y0 <= b.top + bh * 0.3 && r.y1 >= b.bottom - bh * 0.3).map((r) => r.x).sort((x, y) => x - y);
+    const walls = tables[b.t].v.filter((r) => r.y0 <= b.top + bh * 0.3 && r.y1 >= b.bottom - bh * 0.3).map((r) => r.x).sort((x, y) => x - y);
     const cells = new Map();
     for (const it of b.items) {
       const cx = (it.x0 + it.x1) / 2;
@@ -177,7 +239,27 @@ export function pageRows(page) {
     parts.sort((x, y) => x.x - y.x);
     rows.push({ cells: parts.map((p) => p.text), xs: parts.map((p) => p.x), top: b.top, bottom: b.bottom });
   }
-  rows.sort((a, b) => a.top - b.top || a.bottom - b.bottom);
+  // Free text: split each line at wide gaps (side-by-side columns, captions
+  // beside a picture), then join the pieces into paragraphs.
+  const pieces = [];
+  for (const l of toLines(free)) {
+    let cur = [];
+    for (const it of l.items) {
+      const prev = cur.at(-1);
+      if (prev && it.x0 - prev.x1 > Math.max(l.size * 2.2, 18) && !BULLET.test(prev.str.trim())) {
+        pieces.push(finishLine({ base: l.base, size: l.size, items: cur }));
+        cur = [];
+      }
+      cur.push(it);
+    }
+    if (cur.length) pieces.push(finishLine({ base: l.base, size: l.size, items: cur }));
+  }
+  pieces.sort((a, b) => a.base - b.base || a.x0 - b.x0);
+  // The right edge of a piece's column: the furthest any piece starting
+  // near the same place reaches.
+  const rightOf = (l) => Math.max(...pieces.filter((q) => Math.abs(q.x0 - l.x0) < 20 || (q.x0 <= l.x0 + 2 && q.x1 >= l.x0)).map((q) => q.x1));
+  for (const p of toParagraphs(pieces, rightOf)) rows.push({ cells: [p.text], xs: [p.x0], top: p.top, bottom: p.bottom, free: true });
+  rows.sort((a, b) => a.top - b.top || a.bottom - b.bottom || a.xs[0] - b.xs[0]);
   return rows;
 }
 

@@ -154,13 +154,15 @@ export async function pdfToSlides(file, { stopAtDeclaration = true } = {}) {
     const rowText = (r) => r.cells.map((c) => c.replace(/\s*\n\s*/g, " ; ")).filter(Boolean).join(" ");
     const slideText = slices.map((s) => rows.filter((r) => r.top >= s.top - 2 && r.top < s.bottom).map(rowText).filter(Boolean).join("\n"));
     return {
-      title: clean(file.name.replace(/\.pdf$/i, "")),
+      title: clean(file.name.replace(/(\.(docx?|pdf))+$/i, "")),
       slides,
       thumbs,
       info,
       onSlide,
       slideText,
       text: clean(rows.map(rowText).join("\n")),
+      rows: rows.map((r) => ({ cells: r.cells, top: r.top, xs: r.xs })),
+      slideTops: slices.map((s) => [s.top, s.bottom]),
     };
   } finally {
     pdf.destroy();

@@ -32,19 +32,20 @@ const RULES = [
   ["heater", /\b(heaters?|heating (appliances?|equipment)|radiators?|portable warmers?|convectors?)\b/i],
   ["buildup", /\b(flammable|combustible|build-?up|accumulat\w*|ignition|heating)\b/i],
   ["evacuate", /\b(evacuat\w*|alarms?|assembly point|fire exits?|exit routes?|escape routes?|fire)\b/i],
-  ["phone", /\b(999|ambulance|emergenc\w*|first aid|call (for|the))\b/i],
+  ["eyewash", /\b(rinse|flush|wash|splash)\w*\b[^.]{0,60}\beyes?\b|\beyes?\b[^.]{0,60}\b(rinse|rinsing|flush\w*|water)\b|\beyelids?\b|contact lens\w*/i],
+  ["phone", /\b(999|ambulance|emergenc\w*|first aid|call (for|the)|medical (help|advice|attention)|doctor|swallow\w*|unconscious|recovery position)\b/i],
   ["ppe", /\b(gloves?|goggles|ppe|footwear|boots|masks?|eye protection|protective|aprons?|hard ?hats?)\b/i],
   ["extraction", /\b(wet extraction|extract\w*|carpets?|upholstery|shampoo\w*)\b/i],
   ["weather", /\b(weather|visibility|low light|rain\w*|wind\w*|ice|icy)\b/i],
   ["window", /\b(glazing|windows?|glass|squeegee|extendable|poles?|reach\w*|overreach\w*)\b/i],
   ["ventilate", /\b(ventilat\w*|fumes|vapours?|fresh air)\b/i],
-  ["chemical", /\b(chemicals?|COSHH|disinfect\w*|dilut\w*|bleach|substances?|data sheets?|products?|odou?r)\b/i],
+  ["chemical", /\b(chemicals?|COSHH|disinfect\w*|dilut\w*|bleach|substances?|data sheets?|products?|odou?r|eye irritation|irritat\w*|splash\w*|packaging|mists?|gets (on|in) (your|someone's) (skin|eyes))\b/i],
   ["electric", /\b(electr\w*|plugs?|sockets?|PAT|RCD|power|wires?|shock|frayed|damaged (cables?|leads?|flex\w*))\b/i],
   ["lifting", /\b(lift\w*|manual handling|carry\w*|heavy|loads?|mechanical aids?|trolleys?|awkward)\b/i],
-  ["wetfloor", /\b(wet floors?|wet surfaces?|slip\w*|spill\w*|mop\w*|warning signs?|signage|signs?(?! (?:the|off|here|below|out)\b))\b/i],
+  ["wetfloor", /\b(wet floors?|wet surfaces?|slip\w*|spill\w*|spilt|absorb\w*|soak\w*|mop\w*|warning signs?|signage|signs?(?! (?:the|off|here|below|out)\b))\b/i],
   ["clutter", /\b(trip\w*|clutter\w*|walkways?|housekeeping|obstruct\w*|tidy|trailing|cables?|hoses?|leads?)\b/i],
   ["injury", /\b(injur\w*|fractures?|trauma|hernias?|fatal|consequences?|harm|musculoskeletal|strains?|sprains?|back pain)\b/i],
-  ["handwash", /\bwash\w* (and dry )?(your )?hands\b|hand hygiene|welfare/i],
+  ["handwash", /\bwash\w* (and dry )?(your )?hands\b|hand hygiene|welfare|\bwash (it|them) off\b|\bon (someone's|your|their|the) skin\b|exposed skin/i],
   ["waste", /\b(waste|dispos\w*|rubbish|bins?|bags?|liners?|recycl\w*)\b/i],
   ["wipe", /\b(clean\w*|wip\w*|cloths?|basins?|toilets?|surfaces?|taps?|dust\w*|colour[- ]coded)\b/i],
   ["report", /\b(report\w*|supervisor|manager|near miss\w*|record\w*|defects?|accidents?|incidents?)\b/i],
@@ -65,6 +66,10 @@ export function pickScene(text) {
   if (/^This video\b/i.test(text)) return null;
   // "Before you start, put on your gloves, hard hat, lanyard and harness" is about PPE
   if (/^(before you start, )?put on your\b/i.test(text)) return "ppe";
+  // "It can harm you if it gets on your skin … or swallow it" is about the
+  // product, not first aid; rinsing skin is done at a sink
+  if (/^it can harm you\b/i.test(text)) return "chemical";
+  if (/\b(rinse|wash)\w*\b[^.]{0,40}\bskin\b|\bskin\b[^.]{0,40}\b(rinse|wash)\w*/i.test(text) && !/\beyes?\b/i.test(text)) return "handwash";
   const colon = text.indexOf(":");
   if (colon > 0 && colon < 70) {
     const hit = match(text.slice(0, colon));
@@ -1057,6 +1062,53 @@ const SCENES = {
         mood: t > 1.5 ? "happy" : "smile",
       });
       P.tick(ctx, 700, 620, P.pop(t, 1.6));
+    },
+  },
+
+  eyewash: {
+    // First aid for a splash in the eyes: lean over the basin and keep
+    // splashing clean water into them, for a long time.
+    bg: "washroom",
+    draw(ctx, t, v) {
+      const mixP = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+      const spout = vanity(ctx, 1280);
+      const on = t > 0.5;
+      if (on) {
+        ctx.fillStyle = "rgba(140,200,240,0.8)";
+        ctx.fillRect(spout[0] - 5, spout[1], 10, 80);
+      }
+      const cyc = t < 1.2 ? 0 : ((t - 1.2) % 1.5) / 1.5;
+      // 0 = hands cupped under the tap, 1 = hands at the eyes
+      const up = t < 1.2 ? 0 : cyc < 0.3 ? span(cyc, 0, 0.3) : cyc < 0.75 ? 1 : 1 - span(cyc, 0.75, 1);
+      const reach = span(t, 0.1, 0.7);
+      const low = (dx) => [spout[0] + dx, spout[1] + 72];
+      const at = (A, dx) => [A.head[0] + dx, A.head[1] + 6];
+      person(ctx, {
+        x: spout[0] - 170,
+        y: F,
+        look: v.look,
+        t,
+        face: 0.35,
+        lean: 0.5,
+        mood: "worried",
+        lookAt: [spout[0], spout[1] + 40],
+        handL: (A) => (t < 0.7 ? mixP([A.hipL[0], 1000], low(-30), reach) : mixP(low(-30), at(A, -26), up)),
+        handR: (A) => (t < 0.7 ? mixP([A.hipR[0], 1000], low(18), reach) : mixP(low(18), at(A, 30), up)),
+        fingers: [0.25, 0.35, 0.35, 0.35, 0.4],
+        hold: (c, h) => {
+          if (up > 0.6) {
+            // water splashing off the face
+            for (let i = 0; i < 7; i++) {
+              const a = i * 0.9 + t * 4;
+              const r = 30 + ((t * 120 + i * 23) % 60);
+              paint(c, "rgba(150,205,245,0.85)", () => c.arc((h.L[0] + h.R[0]) / 2 + Math.cos(a) * r, (h.L[1] + h.R[1]) / 2 + Math.abs(Math.sin(a)) * r, 6 + (i % 3) * 2, 0, TAU), 1.5);
+            }
+          } else if (on && t > 0.7) {
+            paint(c, "rgba(150,205,245,0.7)", () => c.ellipse((h.L[0] + h.R[0]) / 2, Math.max(h.L[1], h.R[1]) - 6, 34, 10, 0, 0, TAU), 1.5);
+          }
+        },
+      });
+      P.bubble(ctx, spout[0] + 150, 700, "15 mins", P.pop(t, 1.8), 230);
     },
   },
 
